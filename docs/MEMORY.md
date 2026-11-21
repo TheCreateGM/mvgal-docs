@@ -1,17 +1,17 @@
 ---
 tags: [mvgal, memory, reference]
 aliases: [Memory Management, Memory]
-mvgal_version: "0.7.46"
-mvgal_verified: 2026-11-14
+mvgal_version: "0.7.47"
+mvgal_verified: 2026-11-21
 mvgal_role: reference
 mvgal_order: 9
 ---
 
 # MVGAL Memory Management
 
-> **Implementation status:** Source metadata is 0.7.46. The source changelog documents through 0.7.46. Treat design/API descriptions as available only where the relevant code path and runtime capability are verified; unsupported kernel submission and VRAM allocation return `-EOPNOTSUPP`.
+> **Implementation status:** Source metadata is 0.7.47. The source changelog documents through 0.7.47. Treat design/API descriptions as available only where the relevant code path and runtime capability are verified; unsupported kernel submission and VRAM allocation return `-EOPNOTSUPP`.
 
-**Source version:** 0.7.46 | **Updated:** November 2026
+**Source version:** 0.7.47 | **Updated:** November 2026
 
 ---
 
@@ -253,6 +253,32 @@ mvgal_error_t mvgal_memory_import_dmabuf(void *context, int fd, mvgal_buffer_t *
 - Export goes through `dma_buf_export(&exp_info)` at `kernel/mvgal_memory.c:461`, and the DRM ioctl `MVGAL_EXPORT_DMABUF` (`kernel/mvgal_core.c:107`) drives it.
 - Bounce pages are allocated on demand during `map_dma_buf` and recycled by `mvgal_free_bounce_pages()`.
 - `mmap` deliberately returns `-ENODEV` (not `-EOPNOTSUPP`), with the comment explaining that the bounce buffer is not persistently mappable, whereas `-EOPNOTSUPP` would wrongly imply the ops are missing.
+
+### Daemon-side DMA-BUF gating (v0.7.47)
+
+The daemon's `MemoryManager` (`runtime/daemon/`) is a separate layer from the
+public API above, and since v0.7.47 it consults a **measured** per-pair table
+before attempting a direct cross-GPU dma-buf import:
+`runtime/daemon/dmabuf_pair_table.hpp` is a BDF-keyed, directional
+PASS/FAIL/SKIP table loaded at startup from `MVGAL_DMABUF_PAIRS_FILE`
+(default `/etc/mvgal/dmabuf_pairs.conf`). The producer is the
+`test_dmabuf_pairs` ctest, which performs real Vulkan dma-buf
+export/import round trips between vendor pairs and writes verdicts keyed by
+PCI BDF when `MVGAL_DMABUF_PAIRS_OUT` is set. On the 2026-11-21 three-vendor
+bench only AMD-RADV-as-exporter pairs passed; NVIDIA- and Intel-exported
+memory failed at import or submission despite advertised
+EXPORTABLE/IMPORTABLE capability flags — which is exactly why the table is
+measurement-driven rather than capability-driven. Pairs absent from the
+table still attempt the import; recorded FAIL/SKIP verdicts skip it with a
+logged reason, and the host-staging fallback applies. Decision logic is
+covered by `test_dmabuf_pair_table`.
+
+The same release removed fabricated results from the daemon memory manager:
+`allocateOnGpu()` fails instead of returning a synthetic GPU address,
+DMA-BUF import reports success only when the kernel ioctl succeeded,
+`canUseDmaBuf()` requires an open kernel device, staging copies fail
+honestly when no target mapping exists, and `freeMemory()` sums probed free
+VRAM instead of returning zero.
 
 > [!warning] `DRM_IOCTL_PRIME_*` is not what MVGAL uses
 > The previous revision stated that "the kernel module uses `DRM_IOCTL_PRIME_HANDLE_TO_FD` and `DRM_IOCTL_PRIME_FD_TO_HANDLE` to export/import DMA-BUF objects between vendor DRM drivers." **Those two ioctls appear nowhere in the source** — only in Markdown. MVGAL calls each vendor driver's own `ops->export_dmabuf` / `ops->import_dmabuf` and wraps the result in its own `dma_buf_ops`.

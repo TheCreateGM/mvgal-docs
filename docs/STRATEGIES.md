@@ -1,15 +1,15 @@
 ---
 tags: [mvgal, strategies, reference]
 aliases: [Scheduling Strategies, Strategies]
-mvgal_version: "0.7.46"
-mvgal_verified: 2026-11-14
+mvgal_version: "0.7.47"
+mvgal_verified: 2026-11-21
 mvgal_role: reference
 mvgal_order: 10
 ---
 
 # MVGAL Scheduling Strategy Identifiers
 
-> Source metadata is **0.7.46**; the source changelog documents releases through **0.7.46**. These are API/configuration identifiers. A declared strategy does not establish that a supported backend can submit work across GPUs.
+> Source metadata is **0.7.47**; the source changelog documents releases through **0.7.47**. These are API/configuration identifiers. A declared strategy does not establish that a supported backend can submit work across GPUs.
 
 ## Public C identifiers
 
@@ -92,3 +92,7 @@ See [[docs/API|API Reference]] § Custom Splitters for the registration calls.
 ## Operational limits
 
 The v0.7.12 source changelog records that vendor `submit_cs` functions previously returned success without dispatching work. Those functions now return `-EOPNOTSUPP`, and the scheduler no longer marks such work complete. Kernel submission is not advertised as a supported runtime capability. Treat strategies as configuration/API surface until a real workload and device capability test confirms the selected path.
+
+## Daemon partition planning (v0.7.44–v0.7.47)
+
+Separate from the public strategy enum, the daemon's scheduler partitions workloads across heterogeneous GPUs (`runtime/daemon/partition_plan.hpp`). Since v0.7.47 the split is weighted by **measured** per-GPU throughput — EWMA-blended samples in elements/ms, fed by real dispatch timings — rather than static heuristic scores, and `projectPartitionMs()`/`projectBestSingleMs()` compare the projected wall-clock time of the partitioned dispatch (slowest chunk plus measured dispatch/IPC/validation overhead) against the best single GPU, falling back to single-device dispatch when pooling projects slower. This was added because the first measured pooled-vs-single benchmark showed the Vulkan path 1.5x–2.8x *slower* pooled when one GPU dominates the backend. The planner is exercised by `test_partition_plan` and the `bench_pooled_vs_single.sh` benchmark; planning correctness is unit-tested, physical execution is bench-validated on the three-vendor host only.

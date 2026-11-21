@@ -1,15 +1,15 @@
 ---
 tags: [mvgal, hardware, compatibility, reference]
 aliases: [Hardware Compatibility, Hardware]
-mvgal_version: "0.7.46"
-mvgal_verified: 2026-11-14
+mvgal_version: "0.7.47"
+mvgal_verified: 2026-11-21
 mvgal_role: reference
 mvgal_order: 12
 ---
 
 # MVGAL Hardware Compatibility
 
-> Source metadata is **0.7.46**; the source changelog documents releases through **0.7.46**. This page describes discovery and probed interfaces, not certification of GPU workload execution.
+> Source metadata is **0.7.47**; the source changelog documents releases through **0.7.47**. This page describes discovery and probed interfaces, not certification of GPU workload execution.
 
 ## GPU discovery
 
@@ -69,3 +69,10 @@ The source repository contains test scaffolding and vendor adapters. A build or 
 The source tree's `docs/HARDWARE_VALIDATION_2026-10-25.md` records a bench run on a three-vendor host — AMD Navi 24, NVIDIA RTX 3050 and Intel Arc A380 — with ctest 27/27 (4.73 s) including `uapi_probe`, and 71/71 across the full suite. That is dated evidence for that host, not a blanket support matrix; the same document keeps synthetic, single-vendor and multi-vendor results separate.
 
 The source tree's `docs/HARDWARE_VALIDATION_2026-11-14.md` records a later pass on the same three-vendor host (kernel 7.3.3-300.fc45, Fedora 45): ctest 32/32 (7.94 s) in `build_check` and 30/30 (7.85 s) in `build_output`, a per-GPU × per-API dispatch matrix (OpenCL/CUDA/Vulkan `COMPLETE` on NVIDIA; Vulkan and OpenCL `COMPLETE` on Intel Arc A380 and AMD RX 6400; CUDA on non-NVIDIA GPUs returns an honest `ERROR (error_code=6)`), and `COMPLETE [PARTITIONED across multiple physical GPUs]` for OpenCL and Vulkan. It proves real kernel execution through the daemon IPC → scheduler → `ExecutionBackend` path for the embedded reference kernel only — not arbitrary workloads, graphics paths, DMA-BUF/P2P transfers, hotplug, or MTT hardware.
+
+The source tree's `docs/HARDWARE_VALIDATION_2026-11-21.md` records a later pass on the same three-vendor host (kernel 7.3.4-300.fc45, Fedora 45, NVIDIA driver 620.70.06, Mesa 26.2.7). Two results matter for compatibility planning:
+
+- **Measured cross-vendor DMA-BUF pair matrix** (`test_dmabuf_pairs`, real Vulkan `VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT` export/import with CPU-validated patterns): only **AMD RADV as exporter** pairs passed — AMD→NVIDIA and AMD→Intel round-tripped GPU-written data through a real dma-buf fd with no host staging. NVIDIA→AMD, NVIDIA→Intel, Intel→AMD and Intel→NVIDIA all failed at import or submission even though `vkGetPhysicalDeviceExternalBufferProperties` advertised EXPORTABLE/IMPORTABLE for every pair. The advertised capability flags therefore overstate what these drivers do; the daemon now consults the measured per-pair table (`/etc/mvgal/dmabuf_pairs.conf`) rather than the flags.
+- **First measured pooled-vs-single speedup** (`bench_pooled_vs_single.sh`): the OpenCL backend's partitioned dispatch beat the best single GPU by 1.14x–1.49x at 1M–33M elements (with per-chunk CPU validation inside the pooled time), while the Vulkan backend's partitioned dispatch was 1.5x–2.8x *slower* — the Intel Arc A380 dominates that backend 3–5x and the planner's heuristic weights ran the pool at the slowest chunk's pace. v0.7.47 replaced heuristic weights with measured-throughput EWMA and added projected-time auto-fallback to best-single. One trivially parallel reference kernel; graphics workloads are not represented.
+
+The same pass added `mvgal-caps`, measured on this host: all three devices attributed for Vulkan/OpenCL/VA-API, CUDA available on the NVIDIA device only, `llvmpipe` correctly left unattributed, and the kernel module's virtual render node skipped with a reason. See the source document for the full per-device table, caveats and log references.

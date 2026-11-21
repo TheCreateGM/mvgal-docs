@@ -1,17 +1,17 @@
 ---
 tags: [mvgal, api, reference]
 aliases: [API Reference, API]
-mvgal_version: "0.7.46"
-mvgal_verified: 2026-11-14
+mvgal_version: "0.7.47"
+mvgal_verified: 2026-11-21
 mvgal_role: reference
 mvgal_order: 8
 ---
 
 # MVGAL Public API Reference
 
-> **Implementation status:** Source metadata is 0.7.46. The source changelog documents through 0.7.46. Treat design/API descriptions as available only where the relevant code path and runtime capability are verified; unsupported kernel submission and VRAM allocation return `-EOPNOTSUPP`.
+> **Implementation status:** Source metadata is 0.7.47. The source changelog documents through 0.7.47. Treat design/API descriptions as available only where the relevant code path and runtime capability are verified; unsupported kernel submission and VRAM allocation return `-EOPNOTSUPP`.
 
-**Source version:** 0.7.46 | **Header:** `#include <mvgal/mvgal.h>`
+**Source version:** 0.7.47 | **Header:** `#include <mvgal/mvgal.h>`
 
 ---
 
@@ -555,6 +555,61 @@ Every client call takes the connected file descriptor as its first argument, and
 | `MVGAL_IPC_MSG_CONFIG_GET` | 8 | Get configuration |
 | `MVGAL_IPC_MSG_CONFIG_SET` | 9 | Set configuration |
 | `MVGAL_IPC_MSG_ERROR` | 10 | Error response |
+
+## Collective Communication API (`mvgal_ccl.h`)
+
+As of v0.7.47 the CCL surface is backed by a real transport: the SHM
+transport attaches every rank to one POSIX shared-memory segment with
+per-pair channels, sequence/ack flow control, timeouts and multi-frame
+payloads. Collectives return a transport error rather than simulating
+memcpy when no transport exists; DMA-BUF and NVLink transport identifiers
+return `MVGAL_CCL_ERR_NOT_SUPPORTED` instead of aliasing SHM.
+
+```c
+mvgal_ccl_init(void);
+mvgal_ccl_finalize(void);
+mvgal_ccl_comm_create(const struct mvgal_ccl_config *config, mvgal_ccl_comm_t *out);
+mvgal_ccl_comm_destroy(mvgal_ccl_comm_t comm);
+mvgal_ccl_comm_size(mvgal_ccl_comm_t comm, int *size);
+mvgal_ccl_comm_rank(mvgal_ccl_comm_t comm, int *rank);
+
+/* Topology helpers (defined in mvgal_ccl_core.c since v0.7.47) */
+mvgal_ccl_ring_init(struct mvgal_ccl_ring *ring, int rank, int nranks);
+mvgal_ccl_tree_init(struct mvgal_ccl_tree *tree, int rank, int nranks);
+
+/* Blocking collectives — enum mvgal_ccl_datatype /
+   mvgal_ccl_reduction_op / mvgal_ccl_algorithm / mvgal_ccl_topology */
+mvgal_ccl_allreduce(comm, sendbuf, recvbuf, count, datatype, op);
+mvgal_ccl_allgather(comm, sendbuf, recvbuf, sendcount, datatype);
+mvgal_ccl_broadcast(comm, buf, count, datatype, root);
+mvgal_ccl_reduce_scatter(comm, sendbuf, recvbuf, recvcounts, datatype, op);
+mvgal_ccl_barrier(comm);
+
+/* Explicit point-to-point — public as of v0.7.47 */
+mvgal_ccl_send(comm, buf, count, datatype, peer_rank, tag);
+mvgal_ccl_recv(comm, buf, count, datatype, peer_rank, tag);
+
+/* Non-blocking variants */
+mvgal_ccl_allreduce_async(comm, sendbuf, recvbuf, count, datatype, op, &req);
+mvgal_ccl_allgather_async(comm, sendbuf, recvbuf, sendcount, datatype, &req);
+mvgal_ccl_broadcast_async(comm, buf, count, datatype, root, &req);
+mvgal_ccl_barrier_async(comm, &req);
+mvgal_ccl_wait(req);
+mvgal_ccl_test(req, bool *done);
+
+/* Utilities (implemented since v0.7.47) */
+const char *mvgal_ccl_error_string(int err);
+size_t      mvgal_ccl_datatype_size(enum mvgal_ccl_datatype dt);
+```
+
+> [!note] Messages larger than one transport frame are split transparently
+> The SHM backend frames payloads at `MVGAL_CCL_SHM_SLOT_BYTES` (256 KiB
+> default) with ordered frames; `mvgal_ccl_send()` returns once every frame
+> is published. `mvgal_ccl_send()`/`mvgal_ccl_recv()` were previously
+> undeclared; they are public as of v0.7.47. Behaviour is covered by the
+> `test_ccl` ctest, including a forked multi-process rank set — but the
+> transport is SHM-only, so this is same-host collectives, not cluster
+> communication.
 
 ---
 

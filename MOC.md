@@ -2,8 +2,8 @@
 tags: [mvgal, moc, index]
 aliases: [MOC, Documentation Index, Home]
 cssclasses: [moc]
-mvgal_version: "0.7.46"
-mvgal_verified: 2026-11-14
+mvgal_version: "0.7.47"
+mvgal_verified: 2026-11-21
 mvgal_role: index
 ---
 
@@ -11,8 +11,8 @@ mvgal_role: index
 
 > [!info] Source version
 > **MVGAL** — Multi-Vendor GPU Aggregation Layer for Linux.
-> Source version **0.7.46**; the source changelog documents releases through **0.7.46**.
-> Core architecture and status pages were reconciled against the source tree on **2026-11-14**.
+> Source version **0.7.47**; the source changelog documents releases through **0.7.47**.
+> Core architecture and status pages were reconciled against the source tree on **2026-11-21**.
 
 Cross-vendor GPU discovery and integration components for Linux; operational support is capability-dependent.
 
@@ -23,7 +23,7 @@ Cross-vendor GPU discovery and integration components for Linux; operational sup
 | [[docs/QUICKSTART\|Quick Start]] | Get MVGAL running in 5 minutes |
 | [[docs/INSTALL\|Installation]] | Full installation guide (COPR, Secure Boot, config) |
 | [[docs/SECURE_BOOT\|Secure Boot & MOK]] | MOK enrollment for Secure Boot systems |
-| [[docs/CHANGELOG\|Changelog]] | Release history through v0.7.46 |
+| [[docs/CHANGELOG\|Changelog]] | Release history through v0.7.47 |
 | [[docs/STATUS\|Project Status]] | What is verified, and what is not |
 
 ## 📖 Reference
@@ -41,6 +41,21 @@ Cross-vendor GPU discovery and integration components for Linux; operational sup
 | [[docs/BUILD\|Build Guide]] | Build from source (CMake, Meson, Cargo, DKMS) |
 | [[docs/TROUBLESHOOTING\|Troubleshooting]] | Common issues and fixes |
 | [[docs/STEAM_INTEGRATION\|Steam/Proton]] | Steam integration, and what is dormant |
+
+## 🔍 What's New in 0.7.47
+
+> [!tip]
+> The summary below follows the source changelog. For full details see [[docs/CHANGELOG|Changelog]].
+
+**v0.7.47 pools user-supplied kernels across GPUs and adds per-device capability reporting.** The daemon accepts an OpenCL C program over IPC (`SUBMIT_KERNEL`), compiles it per device, splits the element range by measured per-GPU throughput weights (EWMA in `runtime/daemon/partition_plan.hpp`), and validates pooled-vs-single results element-wise; `mvgal-run` is the client, with `--verify`, `--reduce`, `--input-a`/`--input-b`, and SPIR-V (`--spirv`, Vulkan) / PTX (`--ptx`, CUDA) forms of the same contract. On the three-vendor bench pooled OpenCL measured 1.14x–1.49x over best-single at 1M–33M elements.
+
+**The daemon now handles hotplug and dedupes correctly.** `DeviceRegistry` polls sysfs liveness every 100 ms, drops vanished GPUs, reindexes and re-pools on a 1 s rescan, and scheduler selection requires `isAvailable()`; `enumeratePciDevices()` canonicalises PCI paths so identical cards are no longer registered twice (a three-GPU host previously pooled six devices). Cross-GPU DMA-BUF attempts consult a measured per-pair table (`dmabuf_pair_table.hpp`, `/etc/mvgal/dmabuf_pairs.conf`) written by the new `test_dmabuf_pairs` ctest — on the 2026-11-21 bench only AMD-RADV-as-exporter pairs passed real cross-vendor dma-buf round trips.
+
+**`mvgal-caps` reports which device reaches which API.** Read-only and unprivileged, it reports Vulkan/OpenCL/CUDA/VA-API per PCI device with `status`/`source`/`reason` provenance (`VK_EXT_pci_bus_info`, `cl_khr_pci_bus_info`/`CL_DEVICE_TOPOLOGY_AMD`, `cuDeviceGetAttribute`, render nodes), `--json` schema `mvgal-caps` v1, and `--no-probe --sysfs DIR` fixture mode.
+
+**CCL is real now.** The SHM transport uses one POSIX shared-memory segment with per-pair channels, sequence/ack flow control and timeouts; ring/tree all-reduce, all-gather, broadcast, reduce-scatter, barrier and async requests are covered by `test_ccl`. DMA-BUF/NVLink transport IDs honestly return `MVGAL_CCL_ERR_NOT_SUPPORTED`.
+
+**Shader backends hardened.** The Intel SPIR-V→GEN plugin builds again (root `CMAKE_MODULE_PATH` fix; default ocloc target `dg2`, was `skl`), both backends zero outputs before validation (use-after-free fix), and the AMD backend's `system()` command construction — a command-injection path via caller-supplied target triples — is now fork/execv argv. RPM `%files` covers `mvgal-cli` and conditional shader plugins.
 
 ## 🔍 What's New in 0.7.46
 
@@ -244,8 +259,8 @@ boundaries.
 
 ## ⚠️ Read Before Relying on a Feature
 
-The following implementation limits were checked against the 0.7.46 source
-tree on **2026-11-14**. Build presence and API declarations do not prove device
+The following implementation limits were checked against the 0.7.47 source
+tree on **2026-11-21**. Build presence and API declarations do not prove device
 execution support.
 
 | Area | Current boundary | Page |

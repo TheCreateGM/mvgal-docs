@@ -1,19 +1,19 @@
 ---
 tags: [mvgal, quickstart, guide]
 aliases: [Quick Start, Quickstart]
-mvgal_version: "0.7.46"
-mvgal_verified: 2026-11-14
+mvgal_version: "0.7.47"
+mvgal_verified: 2026-11-21
 mvgal_role: guide
 mvgal_order: 1
 ---
 
 # MVGAL Quick Start
 
-> Source metadata is **0.7.46**; the source changelog documents releases through **0.7.46**. GPU discovery and API availability do not imply cross-vendor workload execution. Unsupported kernel submission and VRAM allocation paths return `-EOPNOTSUPP`.
+> Source metadata is **0.7.47**; the source changelog documents releases through **0.7.47**. GPU discovery and API availability do not imply cross-vendor workload execution. Unsupported kernel submission and VRAM allocation paths return `-EOPNOTSUPP`.
 
 ## 1. Inspect the package or build
 
-The documentation workspace contains 0.7.43 package artifacts in RPM, DEB, AppImage and tarball formats. Inspect package metadata and signatures before installation; see [`package/README.md`](https://github.com/TheCreateGM/mvgal-docs/blob/main/package/README.md) for the current inventory. Package availability through remote repositories varies. For source builds, follow the [Build Guide](BUILD.md).
+The documentation workspace contains 0.7.47 package artifacts in RPM, DEB, AppImage and tarball formats. Inspect package metadata and signatures before installation; see [`package/README.md`](https://github.com/TheCreateGM/mvgal-docs/blob/main/package/README.md) for the current inventory. Package availability through remote repositories varies. For source builds, follow the [Build Guide](BUILD.md).
 
 > [!note]
 > On RPM distributions, check the module package metadata and kernel version before choosing prebuilt modules or DKMS. Secure Boot and kernel-header requirements are covered in [Secure Boot](SECURE_BOOT.md).
@@ -46,7 +46,7 @@ mvgal-config --help
 mvgal-steam-setup --help
 ```
 
-Since v0.7.46 `mvgal --help` also lists the diagnostic commands `doctor [--json]`, `verify` (end-to-end self-check) and `test` (hardware validation battery), plus the power commands `set-power-curve`, `set-power-limit`, `psu-config` and `psu-headroom`.
+Since v0.7.46 `mvgal --help` also lists the diagnostic commands `doctor [--json]`, `verify` (end-to-end self-check) and `test` (hardware validation battery), plus the power commands `set-power-curve`, `set-power-limit`, `psu-config` and `psu-headroom`. Since v0.7.47 `mvgal-caps` reports which PCI device is reachable through Vulkan, OpenCL, CUDA and VA-API — with provenance — and `mvgal-run` submits user-supplied kernels pooled across GPUs (`--verify` compares against a single-GPU reference).
 
 ## 4. Start and inspect the daemon
 
@@ -87,11 +87,13 @@ Ctrl-C. Use `--once` in scripts; since v0.7.33 that path returns the documented
 show-stats` behaves the same way: it prints a `Daemon: NOT RUNNING` banner and
 exits `2` rather than a table of zeros.
 
-`mvgal --help` closes with an `Also see:` section listing the companion tools
-(`mvgal-status`, `mvgal-info`, `mvgal-probe`, `mvgal-enum`, `mvgal-compat`,
+`mvgal --help` closes with an `Also see:` section pointing at the companion
+tools (`mvgal-status`, `mvgal-info`, `mvgal-probe`, `mvgal-config` in the
+current build), and bash/zsh/fish completions are installed under
+`/usr/share/`. The wider tool set — `mvgal-enum`, `mvgal-compat`,
 `mvgal-dashboard`, `mvgal-hw-validate`, `mvgal-bench`, `mvgal-workload`,
-`mvgal-steam-setup`), and bash/zsh/fish completions are installed under
-`/usr/share/`.
+`mvgal-steam-setup`, `mvgal-doctor`, `mvgal-exec`, `mvgal-caps` and
+`mvgal-run` — ships as separate binaries; check `--help` on each.
 
 ## 5. Check capability support
 

@@ -1,15 +1,15 @@
 ---
 tags: [mvgal, troubleshooting, guide]
 aliases: [Troubleshooting, FAQ]
-mvgal_version: "0.7.46"
-mvgal_verified: 2026-11-14
+mvgal_version: "0.7.47"
+mvgal_verified: 2026-11-21
 mvgal_role: guide
 mvgal_order: 4
 ---
 
 # MVGAL Troubleshooting Guide
 
-> Source metadata is **0.7.46**; the source changelog documents releases through **0.7.46**. Unsupported kernel submission and VRAM allocation paths return `-EOPNOTSUPP`. Diagnose the installed build and the specific capability in question.
+> Source metadata is **0.7.47**; the source changelog documents releases through **0.7.47**. Unsupported kernel submission and VRAM allocation paths return `-EOPNOTSUPP`. Diagnose the installed build and the specific capability in question.
 
 ## Start with supported diagnostics
 
@@ -251,6 +251,31 @@ driver may be blacklisted. MVGAL cannot use it for rendering.
 Check `/etc/modprobe.d/` for blacklist entries (the test environment blacklists
 `mtgpu_stub` and `sgpu_km`) and confirm the driver is installed and not
 blocked.
+
+### The daemon lists each GPU twice
+
+On versions before 0.7.47, `DeviceRegistry` discovered devices through both
+the DRM card-node scan and the PCI-bus scan, and the two scans spelled the
+same PCI function differently (`/sys/devices/.../<BDF>` vs
+`/sys/bus/pci/devices/<BDF>`), so deduplication never matched — a three-GPU
+host pooled **six** devices and split work across duplicates of the same
+card. Fixed in v0.7.47 by canonicalising PCI paths before comparison
+(regression test `test_device_registry_dedupe`). If a pre-0.7.47 daemon
+shows double the expected GPU count, upgrade; there is no configuration
+workaround.
+
+### Which API can actually reach which GPU?
+
+`mvgal-info` reports what the system enumerates; it does not say which
+*device* a given API can drive. Since v0.7.47, `mvgal-caps` answers that
+per PCI device for Vulkan, OpenCL, CUDA and VA-API, with a
+`status`/`source`/`reason` triple and `--json` output. Entries it cannot
+attribute to a PCI address (for example `llvmpipe`) are listed as
+unattributed rather than guessed onto a GPU. For "does cross-vendor
+DMA-BUF actually work between these two cards", the measured answer is the
+pair table the daemon consults — see
+[HARDWARE_COMPATIBILITY.md](HARDWARE_COMPATIBILITY.md) for the 2026-11-21
+matrix.
 
 ## Operation reports unsupported
 

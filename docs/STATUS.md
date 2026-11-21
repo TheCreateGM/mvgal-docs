@@ -1,8 +1,8 @@
 ---
 tags: [mvgal, status, reference]
 aliases: [Project Status, Status]
-mvgal_version: "0.7.46"
-mvgal_verified: 2026-11-14
+mvgal_version: "0.7.47"
+mvgal_verified: 2026-11-21
 mvgal_role: reference
 mvgal_order: 5
 ---
@@ -11,7 +11,15 @@ mvgal_order: 5
 
 ## Source version
 
-The source repository reports **0.7.46** in CMake and the generated public version header. The source changelog has entries through **0.7.46**. This documentation snapshot was reconciled against that source on 2026-11-14. Package publication and physical hardware validation are separate questions; a successful build or installed artifact does not establish runtime support.
+The source repository reports **0.7.47** in CMake and the generated public version header. The source changelog has entries through **0.7.47**. This documentation snapshot was reconciled against that source on 2026-11-21. Package publication and physical hardware validation are separate questions; a successful build or installed artifact does not establish runtime support.
+
+## v0.7.47 capability and pooling updates
+
+v0.7.47 adds `mvgal-caps`, a read-only unprivileged per-device API capability report: Vulkan, OpenCL, CUDA and VA-API are probed separately for each PCI device and reported with a `status`/`source`/`reason` triple, with attribution through `VK_EXT_pci_bus_info`, `cl_khr_pci_bus_info`/`CL_DEVICE_TOPOLOGY_AMD`, `cuDeviceGetAttribute` PCI attributes and per-device render nodes. Identity is the PCI address; unattributable API devices are listed rather than guessed, and `--no-probe --sysfs DIR` runs without any vendor library. It reports per-device reachability only — no pooling is claimed.
+
+The daemon now executes user-supplied kernels pooled across GPUs: a client submits an OpenCL C program over IPC (`SUBMIT_KERNEL`), the daemon compiles it on every participating device with that device's own compiler, splits the element range using measured per-GPU throughput weights (EWMA-blended, `partition_plan.hpp`), and reads each chunk's output back. `mvgal-run` is the client; `--verify` compares the pooled result against a single-GPU reference run element-wise, `--reduce` asks for a host-side reduction of the element-wise output, and the same contract exists as SPIR-V (`--spirv`, Vulkan backend) and PTX (`--ptx`, CUDA backend). On the three-vendor bench the pooled OpenCL C run measured 1.14x–1.49x over the best single GPU at 1M–33M elements; the Vulkan partitioned path measured 1.5x–2.8x *slower* than best-single because the Intel Arc dominates that backend — motivating the measured-throughput weighting and projected-time auto-fallback added in the same release.
+
+The daemon also gained device hotplug handling: `DeviceRegistry` checks sysfs liveness every 100 ms, drops vanished PCI functions, reindexes survivors and re-pools re-appeared functions on a 1 s rescan, while scheduler selection requires `isAvailable()` so queued work rebalances. `enumeratePciDevices()` now dedupes by canonical PCI function path — previously the DRM-node and PCI-bus scans spelled the same function differently and a three-GPU host pooled six devices. Cross-GPU DMA-BUF attempts are now gated by a measured per-pair table (`runtime/daemon/dmabuf_pair_table.hpp`, loaded from `MVGAL_DMABUF_PAIRS_FILE`, default `/etc/mvgal/dmabuf_pairs.conf`) produced by the new `test_dmabuf_pairs` ctest; on the 2026-11-21 bench only AMD-RADV-as-exporter pairs passed real cross-vendor dma-buf round trips. The MVGAL-CCL transport is now real (POSIX SHM segment, per-pair channels, sequence/ack flow control) with ring/tree all-reduce, all-gather, broadcast, reduce-scatter, barrier and async requests covered by `test_ccl`. The Intel SPIR-V→GEN shader plugin now builds (root `CMAKE_MODULE_PATH` fix) and is ctest-covered; the AMD backend's `system()` command construction was replaced with fork/execv argv, closing a command-injection path through caller-supplied target triples. See [Changelog](CHANGELOG.md) § v0.7.47.
 
 ## v0.7.46 power and diagnostics updates
 
@@ -190,7 +198,7 @@ The 0.7.23–0.7.24 releases mainly fixed correctness and observability issues f
 
 CMake is the primary broad build; Meson and Cargo cover separate portions. Optional dependencies and build switches determine which targets exist. Unit/integration tests, synthetic topology, successful package builds and physical multi-vendor validation provide different evidence and should be reported separately. The synthetic topology backend is a test fixture and does not create devices.
 
-The source test table records 27/27 CTest tests (4.73 s, measured 2026-10-25) and 71/71 across the full suite, including the new `test_cuda_multidevice` and `uapi_probe` on the three-vendor bench host (AMD Navi 24, NVIDIA RTX 3050, Intel Arc A380). That is bench evidence for that host, not a universal hardware claim.
+The source test table records 43/43 CTest tests on the three-vendor bench host (AMD Navi 24 / RX 6400, NVIDIA RTX 3050, Intel Arc A380) as of the 2026-11-21 pass, including `user_kernel` (pooled OpenCL/SPIR-V/PTX kernels, 9/9), `test_dmabuf_pairs` (the honest measured pair matrix — 2 PASS / 4 FAIL, expected), `hotplug_e2e`, `test_ccl`, the shader-backend tests and the `mvgal-caps` suite; `hotplug_real` reports SKIP without pkexec/spare-GPU prerequisites by design. The 2026-11-14 pass recorded 32/32. These are bench results for that host, not a universal hardware claim — see [Hardware Compatibility](HARDWARE_COMPATIBILITY.md) for the measured pair matrix.
 
 The 2026-11-14 validation pass on the same three-vendor host (kernel 7.3.3-300.fc45, Fedora 45, Mesa 26.2.6, NVIDIA driver 620.70.06) records `ctest` 32/32 passed (7.94 s) in `build_check` and 30/30 (7.85 s) in `build_output`, plus a per-GPU × per-API dispatch matrix: OpenCL, CUDA and Vulkan all `COMPLETE` on the NVIDIA GPU; Vulkan `COMPLETE` on the Intel Arc A380 and AMD RX 6400 with OpenCL also complete there; CUDA pinned to non-NVIDIA GPUs returns an honest `ERROR (error_code=6)` rather than faking success. The new `daemon_dispatch` test exercises real daemon IPC dispatch for all three backends including element-range partitioning across physical GPUs. The SYCL backend remains an honest stub — no oneAPI runtime exists on the host. This is dated bench evidence for that host, covering only the embedded reference kernel, not arbitrary workloads, graphics paths, DMA-BUF/P2P transfers, hotplug, or MTT hardware.
 
@@ -198,7 +206,7 @@ The source changelog's 0.7.24 known-issues entry records a PCI enumeration refer
 
 ## Package state
 
-This docs repository's `package/` directory contains **0.7.44** RPM, DEB, AppImage, tarball and Flatpak artifacts as of this update. The current source release, **0.7.46**, has had its SRPM built cleanly and submitted to COPR: build **11324792** succeeded on **all 60 enabled chroots** in the project on the first attempt, covering `fedora-43/44/45`, `fedora-eln`, `fedora-rawhide`, `rhel` and `epel` 8–10, `almalinux-9/10`, `almalinux-kitten-10`, `centos-stream-8/9/10`, `amazonlinux-2023/2027`, `opensuse-leap-16.0`, `opensuse-tumbleweed`, `mageia-9/10` and `openeuler-22.03/24.03` on x86_64 and aarch64. Chroots that cannot build for environmental reasons — `openeuler-20.03` (CMake 3.17), `mageia-8` (end of life), `mageia-cauldron` (mirror failures), `epel-7`/`rhel-7` (archive gone), `centos-stream+epel-next-8` (unreachable metadata) and `custom-1` (empty chroot) — were removed from the project instead of being left permanently red. Its package README and individual manifests should be consulted for exact contents. Presence here does not establish that a remote repository has published the same version or that the artifacts have passed hardware validation.
+This docs repository's `package/` directory contains **0.7.47** RPM, DEB, AppImage, tarball and Flatpak artifacts as of this update. The current source release, **0.7.47**, has had its SRPM built cleanly and submitted to COPR: build **11371436** succeeded (the 0.7.46 SRPM also built cleanly, with COPR build **11324792** green on all 60 enabled chroots), covering `fedora-43/44/45`, `fedora-eln`, `fedora-rawhide`, `rhel` and `epel` 8–10, `almalinux-9/10`, `almalinux-kitten-10`, `centos-stream-8/9/10`, `amazonlinux-2023/2027`, `opensuse-leap-16.0`, `opensuse-tumbleweed`, `mageia-9/10` and `openeuler-22.03/24.03` on x86_64 and aarch64. Chroots that cannot build for environmental reasons — `openeuler-20.03` (CMake 3.17), `mageia-8` (end of life), `mageia-cauldron` (mirror failures), `epel-7`/`rhel-7` (archive gone), `centos-stream+epel-next-8` (unreachable metadata) and `custom-1` (empty chroot) — were removed from the project instead of being left permanently red. Its package README and individual manifests should be consulted for exact contents. Presence here does not establish that a remote repository has published the same version or that the artifacts have passed hardware validation.
 
 ## Further reading
 

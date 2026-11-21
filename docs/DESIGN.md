@@ -1,17 +1,17 @@
 ---
 tags: [mvgal, design, reference]
 aliases: [Design Document, Design]
-mvgal_version: "0.7.46"
-mvgal_verified: 2026-11-14
+mvgal_version: "0.7.47"
+mvgal_verified: 2026-11-21
 mvgal_role: design
 mvgal_order: 7
 ---
 
 # MVGAL Design Document
 
-> **Implementation status:** Source metadata is 0.7.46. The source changelog documents through 0.7.46. Treat design/API descriptions as available only where the relevant code path and runtime capability are verified; unsupported kernel submission and VRAM allocation return `-EOPNOTSUPP`.
+> **Implementation status:** Source metadata is 0.7.47. The source changelog documents through 0.7.47. Treat design/API descriptions as available only where the relevant code path and runtime capability are verified; unsupported kernel submission and VRAM allocation return `-EOPNOTSUPP`.
 
-**Source version:** 0.7.46 | **Last Updated:** November 2026
+**Source version:** 0.7.47 | **Last Updated:** November 2026
 
 ---
 
@@ -239,7 +239,7 @@ The only figures in this document that are backed by code inspection are structu
 2. **Anti-cheat compatibility** — LD_PRELOAD interception may be flagged by kernel-level anti-cheat (EAC, BattlEye).
 3. **Network GPU pooling** — exploratory design only; not a verified production execution path.
 4. **AI scheduling** — the ML-based scheduler requires training data and is not yet deployed. The `AI_DRIVEN` strategy exists in the enum, but no trained model ships, and the `ai_scheduler.model_path` setting in the config file is validated with `stat()` at load time: a path that does not exist yields a diagnostic and a `NULL` model, not a crash.
-5. **Collective communication** — the AllReduce/AllGather/Broadcast library is a stub; no UCX/UCC integration.
+5. **Collective communication** — as of v0.7.47 the SHM transport is real: one POSIX shared-memory segment with per-pair channels, sequence/ack flow control, timeouts and multi-frame payloads, covering ring/tree all-reduce, all-gather, broadcast, reduce-scatter, barrier, send/recv and async requests (`src/userspace/ccl/`, exercised by `test_ccl`). DMA-BUF and NVLink transport identifiers honestly return `MVGAL_CCL_ERR_NOT_SUPPORTED`. There is still no UCX/UCC integration or network transport.
 6. **Four char-device ioctls are declared but unimplemented** — `EXPORT_DMABUF`, `IMPORT_DMABUF`, `ALLOC_CROSS_VENDOR`, and `FREE_CROSS_VENDOR` are defined in the UAPI header and return `-EINVAL` from the dispatcher. They are reserved for future DMA-BUF and cross-vendor work.
 7. **VRAM allocation and compute submission are not functional** — as of v0.7.12 these paths return `-EOPNOTSUPP`. See [MEMORY](MEMORY.md) for what that means for the memory architecture, and [STATUS](STATUS.md) for the capability matrix.
 8. **Steam runtime behaviour is unverified on hardware** — the frame pacer's vsync wait and the Steam compatdata paths have not been observed on a multi-GPU machine. Everything in [STEAM_INTEGRATION](STEAM_INTEGRATION.md) is either read from source or explicitly marked unverified.

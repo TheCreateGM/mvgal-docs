@@ -1,8 +1,8 @@
 ---
 tags: [mvgal, changelog, reference]
 aliases: [Changelog, Release Notes]
-mvgal_version: "0.7.46"
-mvgal_verified: 2026-11-14
+mvgal_version: "0.7.47"
+mvgal_verified: 2026-11-21
 mvgal_role: reference
 mvgal_order: 13
 ---
@@ -15,6 +15,125 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [0.7.47] - 2026-11-21
+
+Heterogeneous-execution and capability-reporting release: user-supplied
+kernels now run pooled across GPUs in OpenCL C, SPIR-V or PTX, the daemon
+detects GPU hotplug and rebalances live, a measured DMA-BUF pair table
+gates cross-GPU transfers, the CCL transport is real, and the new
+`mvgal-caps` tool reports per-device API reachability with provenance.
+
+### Added
+
+- **`mvgal-caps`: per-device API capability report.** Read-only,
+  unprivileged tool reporting Vulkan, OpenCL, CUDA and VA-API reachability
+  separately per PCI device, each with a `status`/`source`/`reason`
+  triple (`available` only after a successful probe, `absent` with the
+  reason, `unknown` when the probe could not run). Devices are attributed
+  through `VK_EXT_pci_bus_info`, `cl_khr_pci_bus_info` /
+  `CL_DEVICE_TOPOLOGY_AMD`, `cuDeviceGetAttribute` PCI attributes and the
+  device's own render node; unattributable entries are listed, never
+  guessed. Identity is the PCI address
+  (`pci:0000:03:00.0:1002:743f`). `--json` is schema-tagged
+  (`mvgal-caps` v1); `--no-probe --sysfs DIR` runs without any vendor
+  library. No cross-vendor pooling is claimed — it reports per-device
+  facts. Tests: `test_caps_scan`, `test_caps_json_valid`,
+  `test_caps_live_json`.
+- **User-supplied compute kernels pooled across GPUs.** The daemon
+  accepts an OpenCL C program over IPC (`SUBMIT_KERNEL`), compiles it on
+  every participating device with that device's own compiler, splits the
+  element range using measured per-GPU throughput weights, and reads each
+  chunk's output back. `--verify` additionally runs the same kernel over
+  the whole range on a single GPU and compares element-wise (relative
+  tolerance 1e-4) with FNV-1a fingerprints of both. New tool `mvgal-run`
+  submits kernels and prints the per-GPU split, timings and verdict;
+  clients can ship their own float32 inputs (`--input-a`/`--input-b`) and
+  request a host-side reduction (`--reduce`). The same element-wise
+  contract is available as SPIR-V (`--spirv`, Vulkan backend) and PTX
+  (`--ptx`, CUDA backend); on the three-vendor bench all three forms of
+  one kernel produced identical results (ctest `user_kernel`, 9/9).
+  IPC payloads are now capped at 8 MiB.
+- **Device hotplug / loss detection and runtime rebalance.**
+  `DeviceRegistry` checks each GPU's sysfs liveness every 100 ms, drops
+  vanished PCI functions, reindexes survivors, bumps a topology
+  generation counter and re-pools re-appeared functions on a 1 s rescan;
+  scheduler selection requires `isAvailable()` so queued work rebalances.
+  New ctests: `test_device_registry_hotplug`, `hotplug_e2e` (real `mvgald`
+  + IPC + mock backend, 5/5) and `hotplug_real` (real PCI
+  remove/rescan via pkexec, SKIP without prerequisites).
+  `enumeratePciDevices()` now dedupes by PCI function instead of
+  vendor:device id, so identical cards are distinct devices.
+- **Measured per-pair DMA-BUF table.** `runtime/daemon/dmabuf_pair_table.hpp`
+  is a BDF-keyed, directional PASS/FAIL/SKIP table produced by the new
+  `test_dmabuf_pairs` ctest (real Vulkan dma-buf export/import between
+  vendor pairs, CPU-validated). The daemon `MemoryManager` loads it at
+  startup from `MVGAL_DMABUF_PAIRS_FILE` (default
+  `/etc/mvgal/dmabuf_pairs.conf`) and skips direct cross-GPU dma-buf
+  attempts the measurement rules out. Covered by
+  `test_dmabuf_pair_table`.
+- **Real MVGAL-CCL transport and collectives.** The SHM transport
+  attaches every rank to one POSIX shared-memory segment with per-pair
+  channels, sequence/ack flow control, timeouts, multi-frame payloads
+  and reference-counted cleanup. Ring and power-of-two butterfly-tree
+  all-reduce, all-gather, broadcast, reduce-scatter, barrier,
+  send/recv and the async request API are implemented and exercised by
+  the new `test_ccl` ctest. DMA-BUF and NVLink transport identifiers now
+  return `MVGAL_CCL_ERR_NOT_SUPPORTED` instead of silently aliasing SHM.
+- **CCL topology helpers and utility API.** `mvgal_ccl_ring_init()` /
+  `mvgal_ccl_tree_init()` are defined; `mvgal_ccl_datatype_size()` /
+  `mvgal_ccl_error_string()` are implemented; `mvgal_ccl_send()` /
+  `mvgal_ccl_recv()` are part of the public header.
+- **PyTorch backend completion.** `ProcessGroupMVGAL` implements
+  `gather()` and `scatter()` and passes the real destination/source rank
+  and tag through `send()`/`recv()`.
+
+### Fixed
+
+- **The daemon no longer registers the same physical GPU twice.**
+  `DeviceRegistry` discovered devices via both the DRM card-node scan and
+  the PCI-bus scan, and the two scans spelled the same PCI function
+  differently, so deduplication never matched — on a three-GPU host the
+  pool held six devices. PCI paths are now canonicalised to
+  `/sys/bus/pci/devices/<BDF>` before comparison. Regression test:
+  `test_device_registry_dedupe`.
+- **Daemon memory manager no longer fabricates results.**
+  `allocateOnGpu()` returns failure instead of a synthetic GPU address,
+  DMA-BUF import reports success only when the kernel ioctl succeeded,
+  `canUseDmaBuf()` requires an open kernel device, staging copies fail
+  honestly when no target mapping exists, `mapToGpu()` records populated
+  state after a successful import, and `freeMemory()` sums probed free
+  VRAM instead of returning zero.
+- **CCL communicator creation no longer leaves `transport == NULL`.**
+  Collectives previously ran simulated memcpy loops; they now use the
+  real transport or return a transport error.
+- **Intel SPIR-V → GEN shader plugin builds and is tested.** The root
+  `CMakeLists.txt` never added `cmake/` to `CMAKE_MODULE_PATH`, so
+  `find_package(AMDGPU)`/`find_package(IntelIGC)` silently failed and
+  neither `libmvgal_amd_llvm.so` nor `libmvgal_intel_igc.so` was ever
+  built. With the path fixed, the Intel plugin builds against the
+  installed ocloc and ctest `test_shader_backend_intel` compiles an
+  embedded OpenCL SPIR-V kernel to a non-empty GEN ELF (dg2). The AMD
+  plugin still reports unavailable without `llvm-spirv`.
+- **Stale ocloc default target.** The Intel backend defaulted to `skl`
+  (Skylake), producing wrong-generation binaries on Arc hosts; the
+  default is now `dg2`, overridable via `MVGAL_INTEL_OCLOC_DEVICE`.
+- **Use-after-free on rejected shader compiles.**
+  `mvgal_intel_compile()` and `mvgal_backend_amd_compile()` validated
+  input before zeroing the output struct, leaving garbage pointers for
+  `*_output_destroy()` to free; both now zero the output first.
+- **AMD shader backend command injection.** The compile path composed
+  `system()` command lines interpolating the caller-supplied target
+  triple unquoted, and the toolchain probe shelled out to `which`. Both
+  llvm-spirv and llc now run via fork/execv argv arrays and the PATH
+  probe scans directories directly. Covered by
+  `test_shader_backend_amd` (mocked toolchain; not evidence of AMDGPU
+  code generation).
+- **RPM packaging covers new install-time artefacts.** `mvgal-cli` is
+  now listed in `%files`, and the conditional shader plugins
+  `libmvgal_amd_llvm.so*` / `libmvgal_intel_igc.so*` are packaged only
+  when built — without this, builds with the toolchains (or any host,
+  for `mvgal-cli`) failed `rpmbuild` with "installed but unpackaged".
 
 ## [0.7.46] - 2026-11-14
 
