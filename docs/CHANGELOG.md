@@ -1,8 +1,8 @@
 ---
 tags: [mvgal, changelog, reference]
 aliases: [Changelog, Release Notes]
-mvgal_version: "0.7.47"
-mvgal_verified: 2026-11-21
+mvgal_version: "0.7.48"
+mvgal_verified: 2026-11-22
 mvgal_role: reference
 mvgal_order: 13
 ---
@@ -15,6 +15,281 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [0.7.48] - 2026-11-22
+
+Control-surface and protocol release: the daemon gained real fan control,
+voltage-offset control and PCI runtime-PM parking (each with config keys, CLI
+commands, IPC messages and hardware read-back), a system-wide PSU power-budget
+allocator, and a JSON control protocol that makes the language bindings
+functional for the first time. Cross-API dispatch (`api=AUTO`) lets one
+workload's chunks resolve to different vendor backends, and a kernel memory-path
+defect that killed the daemon on any allocation request was fixed.
+
+### Added
+
+- **Fan control, voltage-offset control and PCI runtime-PM parking, with
+  hardware-verified outcomes.** Fan control (`enable_fan_control`,
+  `mvgal set-fan-control on|off [gpu|all]`, `set-fan-speed`, `set-fan-curve`,
+  `set-fan-profile`, `fan-status`, IPC 54–57) drives the hwmon
+  `pwm1`/`pwm1_enable`/`pwm1_policy` pair per GPU. `pwm1_enable` decides who
+  owns the fan, so MVGAL writes it only on opt-in, on an explicit duty change
+  under a non-direct mode, or on hand-back — previously `applyFanControl()`
+  wrote `pwm1` on every poll regardless of mode, fighting firmware on boards
+  in modes 1/2/4. Hand-back restores a previously *observed* BIOS mode (`2`)
+  when there is one and the driver's automatic mode (`3`) when there is not.
+  An applied curve is held until the curve value moves outside
+  `fan_hysteresis_percent` (default 5), so a GPU hovering near a curve knee
+  does not re-write the fan every poll. Curves are per GPU and come from
+  config (`fan_profile`, `fan_curve`, `fan_poll_interval_ms`) or live request,
+  and are deliberately not persisted to `pwm1_auto_transactions`, which is
+  hardware owned by the firmware. On NVIDIA, where NVML has no `pwm1_enable`,
+  enabling fan control is refused rather than emulated. **Voltage offsets**
+  (`voltage_offset_mv`, `mvgal set-voltage-offset <mV> [gpu|all]`,
+  `voltage-status`, IPC 58–59) implement the one interface that exists:
+  amdgpu `pp_od_clk_voltage`, read-table → per-level `v` → `w` commit →
+  re-read-and-compare, since the attribute is write-only and a partial edit
+  would zero every level not resent. **PCI runtime-PM parking**
+  (`mvgal park [gpu]`, `unpark`, `park-status`, `set-pci-runtime-pm`,
+  `allow_d3cold_override`, IPC 64–65) writes `<pci>/power/control`; "parked"
+  is reported only when the kernel's read-only `<pci>/power_state` reads
+  D3hot/D3cold, replacing the previous literal `"unknown"` with a
+  measurement. An explicit `mvgal park` is the operator's one-off decision
+  and does **not** enable autonomous parking; `mvgal set-pci-runtime-pm on`
+  is what does. Waking is never gated, is verified against `power_state`
+  rather than the `runtime_resume` return value, and an `ACTIVE` transition
+  will not overwrite a `power/control` MVGAL did not set. Every request
+  returns one of `verified`, `written-unverified`, `refused`,
+  `no-hardware-path`, `not-managed` or `bad-argument`; the CLI exits non-zero
+  unless the hardware confirmed it. `written-unverified` is a real steady
+  state, not a failure: on the live bench NVIDIA exposes only an aggregate
+  fan sensor and the `pwm1`/`pwm1_target` pair has no shared contract. Measured
+  per vendor in `docs/hardware_logs/2026-11-22/fan_vf_control.log` and
+  `pci_runtime_pm.log`: AMD Navi 24 exposes `pwm1` (0–255) and `pwm1_enable`
+  (mode 1, manual) but both are 0644 root:root, so an unprivileged duty write
+  reports `refused`; NVIDIA GA107 exposes no hwmon under the function and NVML
+  answers `NO_PERMISSION`; Intel DG2's `i915` hwmon exports only
+  `temp1_input`/`fan1_input`, so it reports `no-hardware-path`. **No GPU on
+  this bench exposes `pp_od_clk_voltage` or `gpu_od/`**, so every offset
+  request reports `no-hardware-path` and the read-back-verify branch has never
+  executed on real hardware. With the opt-in closed the fixed build ran ~24
+  fan polls per GPU and left `pwm1`/`pwm1_enable` untouched by mtime. Tests:
+  `test_fan_vf_control`, `test_fan_vf_e2e`, `test_pci_parking`,
+  `test_pci_parking_e2e`. Docs: `docs/POWER_MANAGEMENT.md`,
+  `docs/SPEC_COMPLIANCE.md` findings 13–17, `docs/MISSING_FEATURES.md`
+  gates 3–4.
+- **JSON control protocol for language bindings (`'MVGJ'`).** The daemon now
+  speaks a second protocol on the same Unix socket: the same 28-byte frame
+  header (seven `uint32` in network byte order) but with a UTF-8 JSON
+  document as the payload instead of a packed C struct. A client picks the
+  protocol with the magic in its first frame (`0x4D56474A` for JSON,
+  `0x4D56474C` for the native binary protocol) and the daemon echoes it; the
+  choice is fixed for the life of the connection. The reason is concrete:
+  the native payloads are byte-exact structs, so every binding would have to
+  redeclare each layout — and the bindings that shipped did, with a third
+  protocol the daemon never implemented, so **none of the thirteen language
+  bindings could talk to the daemon at all**. The JSON protocol is now the
+  supported way for a binding to talk to MVGAL: 17 methods (`ping`,
+  `query_devices`, `query_capabilities`, `get_statistics`,
+  `get_power_status`, `get_fan_status`, `get_voltage_offset_status`,
+  `get_parking_status`, `get_scheduling_mode`, `set_scheduling_mode`,
+  `set_gpu_enabled`, `set_gpu_priority`, `submit_workload`, `wait_workload`,
+  `workload_report`, `alloc_memory`, `free_memory`), the daemon's own error
+  codes preserved in the reply, and no struct layouts to reproduce.
+  Implementation: `runtime/daemon/json_api.{hpp,cpp}` (method dispatch over
+  the same daemon objects the native handlers use, so the two protocols
+  cannot drift) and `runtime/daemon/json_lite.{hpp,cpp}` (a small strict
+  RFC 8259 subset parser/serializer written for this project, because the
+  daemon is built on every mainstream distribution with no third-party
+  dependency policy; the parser rejects trailing commas, comments,
+  `NaN`/`Infinity`, unpaired surrogates and over-deep nesting). Specification:
+  `docs/IPC_PROTOCOL.md`.
+- **Go, Rust and Python bindings ported to the real protocol and verified on
+  hardware.** `bindings/go/mvgal.go`, `bindings/rust/src/lib.rs` and
+  `bindings/python/mvgal.py` now frame requests the way the daemon reads
+  them, and all three were run against the live daemon on the three-vendor
+  bench (AMD RX 6400, Intel Arc A380, NVIDIA RTX 3050): device query,
+  capability query, a real `api=auto` compute workload that completed with a
+  per-GPU chunk, and (Go) a memory allocation/free round trip.
+  `bindings/go/cmd/mvgal-test` and `bindings/rust/examples/probe.rs` are the
+  runnable proofs; both print only values the daemon returned and exit
+  non-zero on failure.
+- **The board's own fan-control mode is now reported.** `mvgal fan-status`
+  shows a `hw-mode` column and the JSON report shows `hardware_mode`: the
+  value of `pwm1_enable` as the *board* sees it (1 manual, 2 firmware,
+  3 driver-automatic, 4 on-demand, -1 unreadable), which is a different claim
+  from MVGAL's own `managed` flag. On this bench the AMD card reports
+  `manual` with nobody driving it — exactly the case that `managed: false`
+  alone hides. The field is also in the JSON protocol and in the native
+  fan-status record.
+- **System-wide PSU power-budget manager with per-GPU cap enforcement.**
+  `mvgald` now turns the user-configured PSU ceiling into real per-GPU power
+  caps instead of only lowering a DVFS clock ceiling. At each control tick it
+  probes each GPU's hardware range (NVML
+  `nvmlDeviceGetPowerManagementLimitConstraints`/`...DefaultLimit`, or hwmon
+  `power1_cap_min`/`max`/`default`; Intel-style `power1_max` is treated as a
+  fixed cap), computes `capacity × (100 − margin) − system_reserve`, and
+  allocates it with weighted water-filling over the hardware minima. Thermal
+  throttling releases a GPU's share to the rest of the pool; reductions are
+  immediate and increases are slew-limited (`psu_budget_slew_percent`,
+  default 10% of the GPU's max per tick). Caps are written through
+  NVML/hwmon and **read back**: a silently clamped or permission-denied write
+  is reported as not applied, with the DVFS fallback used only when no
+  hardware write succeeded. Disabling enforcement or stopping the daemon
+  restores the probed default limits. New `psu_system_reserve_watts` and
+  `psu_budget_slew_percent` config keys, optional `mvgal psu-config <watts>
+  <margin> [reserve]` third argument, new `mvgal power-status [--json]`
+  (schema `mvgal-power`), new IPC `GET_POWER_STATUS`, and D-Bus
+  `GetStatistics` keys for the budget and each GPU's allocated/applied cap.
+  Tests: `test_psu_budget` and `test_power_budget_runtime`.
+- **Cross-API dispatch (`api=AUTO`): one workload, chunks resolved to
+  different vendor APIs.** The daemon can now split one element-range
+  workload across GPUs running different APIs. A client submits the
+  `AUTO_ELEMENTWISE` contract with `WorkloadApi::AUTO`; the scheduler
+  resolves, per GPU, the backend with the best measured throughput that can
+  consume the workload's program form (OpenCL: OpenCL C source or
+  OpenCL-environment SPIR-V via `clCreateProgramWithIL` when the ICD
+  supports it; Vulkan: a SPIR-V module; CUDA: PTX), rewrites the chunk to
+  that backend's concrete API/op, and records the resolution per chunk in
+  `Workload::ChunkInfo.api` / `IpcWorkloadReport.chunks[].api`. Selection
+  lives in the pure, unit-tested `chooseAutoBackend()`
+  (`runtime/daemon/partition_plan.hpp`): measured partition-chunk
+  throughput first, single-dispatch second, and a one-shot cold-start
+  rotation by GPU index when nothing is measured. A workload that resolves
+  to one GPU falls back to plain single dispatch; the projected-time
+  auto-fallback applies to AUTO with per-target resolved measurements; the
+  `--verify` reference run uses the first chunk's resolved API. Backends
+  never see AUTO: a request that reaches one unresolved is rejected. Clients:
+  `mvgal-exec --api auto --partition` (new WORKLOAD_REPORT fetch printing
+  each chunk's resolved API) and `mvgal-run --auto` (user kernel, forms
+  combinable: `--kernel k.cl --spirv k.spv --ptx k.ptx` over the new 64-byte
+  v2 `SUBMIT_KERNEL` format; the daemon accepts v1 and v2 payloads
+  side-by-side). Tests: `test_partition_plan` extended; new hardware ctest
+  `auto_dispatch`. Measured on the three-vendor bench: reference and
+  multi-form user kernels both completed with chunks resolved to OpenCL
+  (NVIDIA), Vulkan (Intel) and OpenCL (AMD); the multi-form pooled result
+  matched the single-GPU reference exactly. Log:
+  `docs/hardware_logs/2026-11-22/auto_dispatch.log`.
+- **WoW64 filesystem redirection library + daemon tool**
+  (`compat/wow64/wow64_fs_redir.{c,h}`, `tools/mvgal-wow64-redir`,
+  `libmvgal_wow64_fs_redir.so`, unit test `test_fs_redir`). A standalone
+  path-mapping service: Windows drive roots → host directories, tab-separated
+  config (`/etc/mvgal/mvgal-fs-redir.conf`), inotify watch, and a private
+  28-byte MVWR Unix-socket query protocol. Traversal above a mapped root
+  (`..`) is rejected. Explicitly **not** connected to Wine/Proton: no Wine
+  patches, filesystem-call hooks or handle translation exist.
+- **DLL hotfix registry** (`compat/windows/mvgal_dll_shim.{c,h}`,
+  `libmvgal_dll_shim.so`, unit test `test_dll_shim`): name → handler lookup
+  with `dlsym` fall-through for unregistered names. Plumbing only: no DLL
+  export set, no Wine loader integration.
+
+### Fixed
+
+- **A memory allocation killed the daemon — with a kernel oops behind it.**
+  The kernel module never called `mvgal_memory_init()`, so the memory
+  manager's slab cache was `NULL`; the allocation ioctl then called
+  `kmem_cache_alloc()` with that NULL pointer, the kernel took a NULL
+  dereference with IRQs disabled, and the calling process — the daemon,
+  whichever client asked — was killed. The daemon's
+  `MemoryManager::allocate()` reaches that ioctl, so *any* allocation
+  request through either the native protocol (`ALLOC_MEMORY`, message 20)
+  or the JSON protocol (`alloc_memory`) took the daemon down; a kernel bug
+  reachable from userspace. Fixed on both sides: the module now initialises
+  the memory manager, the scheduler and the synchronisation primitives in
+  `mvgal_init()` and tears them down in `mvgal_exit()`; the kernel paths
+  return `-ENODEV` instead of dereferencing a cache that does not exist; and
+  user space asks first — the module reports which subsystems are live in
+  its version reply (`MVGAL_UAPI_FEATURE_MEMORY_MANAGER` and friends), the
+  daemon checks that bit before issuing an allocation or DMA-BUF import, and
+  falls back to host memory with a log line when the kernel cannot serve the
+  request. Regression test: `memory_alloc_e2e`
+  (`src/tests/tests/test_memory_alloc_e2e.sh`), which drives both protocols
+  and requires the daemon to still be answering afterwards.
+- **The daemon's userspace copy of the kernel version struct was 12 bytes
+  where the kernel's is 16**, so the `feature_flags` field could not be read
+  at all. The struct now matches, and `KernelDevice` caches the feature mask
+  when it opens the device.
+- **The IPC device descriptor's `vendor` field carried the wrong values.** It
+  is declared as an `mvgal_vendor_t` (PCI vendor ids), but the daemon filled
+  it with the registry's internal 1..4 code, so a client could not tell an
+  NVIDIA GPU from an unknown one and the value disagreed with the JSON
+  control protocol. Both `QUERY_DEVICES` and `QUERY_DEVICE_CAPABILITIES`
+  replies now carry the documented PCI vendor id.
+- **The `version` field of the IPC frame header now means something.** It was
+  `1` everywhere, so the version check had never fired. `IPC_VERSION` is now
+  `2`, because the per-GPU fan-status record grew a field; every client that
+  speaks the native protocol (`tools/mvgal.c`, `tools/mvgal-exec.c`,
+  `src/userspace/daemon/ipc.c`, the Vulkan ICD client) sends `2`, and an
+  unknown version is refused loudly. The JSON control protocol shares the
+  number.
+- **Library P2P/DMA-BUF label now requires measured evidence.**
+  `mvgal_dmabuf_p2p_is_supported()` returned true for any pair of enabled
+  GPUs, so `mvgal_dmabuf_get_copy_method()` advertised
+  `MVGAL_MEMORY_COPY_DMA_BUF` for every ordered pair — including the four
+  cross-vendor pairs on the validation bench that fail at driver level —
+  while the bytes actually moved through host staging. The library now reads
+  the same measured verdict file as the daemon (new C reader
+  `src/userspace/memory/mvgal_dmabuf_pair_table.c`: same format,
+  canonicalization and last-line-wins rule), keyed by the descriptor's own
+  PCI address, and reports `DMA_BUF` only for a measured `PASS`;
+  `FAIL`/`SKIP`/unknown report `CPU`. `mvgal_dmabuf_copy_gpu_to_gpu()` also
+  returns `NOT_SUPPORTED` instead of dereferencing a NULL host mapping in its
+  CPU fallback paths. Tests: `test_dmabuf_measured_gating` (31 assertions).
+  Docs: `docs/MEMORY.md`, `docs/SPEC_COMPLIANCE.md` finding 12,
+  `docs/STATUS.md`, `docs/GAP_ANALYSIS.md`. Suite: 51/51 with
+  `-DWITH_VULKAN=ON`.
+- **Fan/voltage/parking control defects** (details in the source changelog):
+  `setVoltageOffset()` in the userspace power model returned `true` for every
+  request while writing nothing, and the interface behind it
+  (`mvgal_power_set_voltage_offset`) was never bound — an undervolt asked for
+  was recorded, reported and ignored. `applyFanControl()` wrote `pwm1` on
+  every poll without consulting `pwm1_enable`. `setFanCurve()` recorded
+  every curve at index 0, so a per-GPU curve became a fleet-wide one, and
+  `shouldApplyFanCurve()` re-applied an unchanged value every poll.
+  `readRuntimeSuspendedTime` divided `power/runtime_suspended_time` by 1000
+  as though it were microseconds; the kernel PM core reports milliseconds, so
+  ~4 hours of accumulated runtime displayed as "14 ms". `mvgal park` flipped
+  `enable_pci_runtime_pm` in config, turning a single operator request into
+  standing permission for autonomous parking. `wakeGpuRuntime()` returned the
+  `runtime_resume` write status as if it had confirmed the device resumed.
+  `PowerManager::init()` sized its per-GPU state vectors once at startup, so
+  a GPU arriving after boot had no fan, power-curve or parking state.
+  `MVGAL_IPC_FAN_STATUS_*` was used as the value type for offset, parking and
+  temperature requests; renamed to `MVGAL_IPC_U32_*`. `mvgal --help` and
+  `mvgal.1` disagreed with the binary about several subcommands; verified
+  against `mvgal --help` output.
+- **Compat plumbing defects found by review and sanitizers:** a heap overflow
+  in `canonicalize_win_root()` (ASan), `realpath()` into undersized caller
+  buffers in `mvgal_wow64_fs_redir_resolve()`, a double `close(fd)` on the
+  listen failure path, `mvgal_wow64_fs_redir_is_redirected()` ignoring
+  normalization failure past PATH_MAX, the DLL shim registry storing
+  caller-owned name pointers, and dead code in `install()`.
+- **Deterministic resolution of the duplicated power-curve API.**
+  `src/userspace/power/power_curve.c` and `power_manager.c` both define nine
+  `mvgal_power_curve_*`/`mvgal_psu_*` functions; any consumer pulling both
+  objects failed with "multiple definition". The `power_curve.c` copies are
+  now weak so the `power_manager.c` (g_pm state-machine) definitions win;
+  which implementation should be authoritative remains a maintainer decision
+  (`docs/assessment.md`).
+
+### Changed
+
+- **meson.build resynced with CMake** — the core source list had missed 13
+  files, `mvgal-info` missed the NVML query helper, and the Vulkan layer
+  missed ten of its twelve sources plus the `mvgal_core` linkage.
+  `meson compile` and `meson test` (8/8) pass again.
+- **`build.zig` does not build with the installed Zig (0.16)** — it targets
+  the pre-0.12 build API. Zig components remain optional and disabled by
+  default (`MVGAL_ENABLE_ZIG=OFF`); recorded as deferred in
+  `docs/assessment.md` rather than half-ported.
+
+### Removed
+
+- **Dead legacy Vulkan ICD enumerator (`mvgal_vk_icd.c`).** A 691-line
+  duplicate of device enumeration with the legacy synthetic-device shape,
+  never referenced by CMake, meson, `build.sh` or any test, so no consumer
+  could ever load it. Deleted rather than wired; production enumeration stays
+  in `src/userspace/vulkan_icd/icd_entry.c` (zero synthetic devices).
 
 ## [0.7.47] - 2026-11-21
 

@@ -2,8 +2,8 @@
 tags: [mvgal, moc, index]
 aliases: [MOC, Documentation Index, Home]
 cssclasses: [moc]
-mvgal_version: "0.7.47"
-mvgal_verified: 2026-11-21
+mvgal_version: "0.7.48"
+mvgal_verified: 2026-11-22
 mvgal_role: index
 ---
 
@@ -11,8 +11,8 @@ mvgal_role: index
 
 > [!info] Source version
 > **MVGAL** — Multi-Vendor GPU Aggregation Layer for Linux.
-> Source version **0.7.47**; the source changelog documents releases through **0.7.47**.
-> Core architecture and status pages were reconciled against the source tree on **2026-11-21**.
+> Source version **0.7.48**; the source changelog documents releases through **0.7.48**.
+> Core architecture and status pages were reconciled against the source tree on **2026-11-22**.
 
 Cross-vendor GPU discovery and integration components for Linux; operational support is capability-dependent.
 
@@ -23,7 +23,7 @@ Cross-vendor GPU discovery and integration components for Linux; operational sup
 | [[docs/QUICKSTART\|Quick Start]] | Get MVGAL running in 5 minutes |
 | [[docs/INSTALL\|Installation]] | Full installation guide (COPR, Secure Boot, config) |
 | [[docs/SECURE_BOOT\|Secure Boot & MOK]] | MOK enrollment for Secure Boot systems |
-| [[docs/CHANGELOG\|Changelog]] | Release history through v0.7.47 |
+| [[docs/CHANGELOG\|Changelog]] | Release history through v0.7.48 |
 | [[docs/STATUS\|Project Status]] | What is verified, and what is not |
 
 ## 📖 Reference
@@ -41,6 +41,19 @@ Cross-vendor GPU discovery and integration components for Linux; operational sup
 | [[docs/BUILD\|Build Guide]] | Build from source (CMake, Meson, Cargo, DKMS) |
 | [[docs/TROUBLESHOOTING\|Troubleshooting]] | Common issues and fixes |
 | [[docs/STEAM_INTEGRATION\|Steam/Proton]] | Steam integration, and what is dormant |
+
+## 🔍 What's New in 0.7.48
+
+> [!tip]
+> The summary below follows the source changelog. For full details see [[docs/CHANGELOG|Changelog]].
+
+**v0.7.48 turns the spec's power *control* surfaces into real, hardware-verified paths.** Fan control (`mvgal set-fan-control`/`set-fan-speed`/`set-fan-curve`/`set-fan-profile`, `fan-status`, IPC 54–57) drives hwmon `pwm1`/`pwm1_enable`/`pwm1_policy` per GPU and only takes `pwm1_enable` ownership on explicit opt-in — the old build wrote `pwm1` every poll regardless of mode. Voltage offsets (`set-voltage-offset`, IPC 58–59) implement amdgpu `pp_od_clk_voltage` with read-verify; no bench GPU exposes it, so that branch is unit-tested only. PCI runtime-PM parking (`mvgal park`/`unpark`/`park-status`/`set-pci-runtime-pm`, IPC 64–65) reports "parked" only from the kernel's `power_state`. Every request returns an explicit outcome (`verified`/`written-unverified`/`refused`/`no-hardware-path`/`not-managed`/`bad-argument`). A system-wide **PSU power-budget manager** allocates `capacity × (100 − margin) − reserve` across GPUs by weighted water-filling with slew-limited increases and read-back-verified cap writes.
+
+**The daemon now speaks JSON.** A second protocol (`'MVGJ'`) shares the socket with the native `'MVGL'` binary protocol — same 28-byte frame, UTF-8 JSON payload, magic chosen per connection — giving language bindings 17 methods with no struct layouts to reproduce. Go, Rust and Python bindings were ported and verified on the live three-vendor daemon; before this, none of the thirteen bindings could talk to the daemon at all. Native IPC `version` is now `2` and enforced; the IPC `vendor` field carries real PCI vendor ids.
+
+**Cross-API dispatch (`api=AUTO`)** resolves each chunk of one workload to the best-measured backend per GPU — OpenCL C / OpenCL-environment SPIR-V, Vulkan SPIR-V, or CUDA PTX — and reports the resolution per chunk. `mvgal-run --auto` accepts combinable `--kernel`/`--spirv`/`--ptx` forms over the new v2 `SUBMIT_KERNEL` payload. On the bench, chunks landed on OpenCL (NVIDIA), Vulkan (Intel) and OpenCL (AMD) with a pooled result matching the single-GPU reference exactly.
+
+**A kernel NULL dereference that killed the daemon on any allocation request is fixed** — the module never initialised its memory manager, so the allocation ioctl called `kmem_cache_alloc()` on a NULL cache; `mvgal_init()` now initialises memory/scheduler/sync, the ioctl returns `-ENODEV` when absent, and the daemon checks module feature bits before allocating. The library's DMA-BUF P2P label now requires a measured PASS in the same pair table the daemon consults. Compat plumbing landed (WoW64 fs-redir service, DLL shim registry — unconnected to Wine), meson was resynced with CMake, and the dead legacy ICD enumerator was deleted.
 
 ## 🔍 What's New in 0.7.47
 
@@ -259,15 +272,15 @@ boundaries.
 
 ## ⚠️ Read Before Relying on a Feature
 
-The following implementation limits were checked against the 0.7.47 source
-tree on **2026-11-21**. Build presence and API declarations do not prove device
+The following implementation limits were checked against the 0.7.48 source
+tree on **2026-11-22**. Build presence and API declarations do not prove device
 execution support.
 
 | Area | Current boundary | Page |
 |------|------------------|------|
 | Vendor GPU submission and VRAM allocation | Native drivers own those paths; current vendor adapters report unsupported operations | [[docs/MEMORY\|Memory]] |
 | Frame pacing | Frame-pacer code exists, but presence of the helper does not establish an active presentation hook | [[docs/STEAM_INTEGRATION\|Steam]] |
-| Compatibility bridges | `compat/` contains integration sources; root CMake only adds them when a compat CMake definition exists | [[docs/STEAM_INTEGRATION\|Steam]] |
+| Compatibility bridges | `compat/steam/` and the other bridge dirs still have no `CMakeLists.txt`; since v0.7.48 `compat/wow64/` (fs-redir service) and `compat/windows/` (DLL shim) build only under `MVGAL_ENABLE_FULL_STACK` and are not connected to Wine/Proton | [[docs/STEAM_INTEGRATION\|Steam]] |
 
 ## 🗂️ All Notes
 

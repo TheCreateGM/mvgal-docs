@@ -1,8 +1,8 @@
 ---
 tags: [mvgal, docs, index]
 aliases: [Home, Index]
-mvgal_version: "0.7.47"
-mvgal_verified: 2026-11-21
+mvgal_version: "0.7.48"
+mvgal_verified: 2026-11-22
 mvgal_role: index
 ---
 
@@ -10,7 +10,7 @@ mvgal_role: index
 
 Documentation for **MVGAL**, an experimental Linux project for multi-vendor GPU discovery, capability reporting, workload coordination and API-specific integrations.
 
-> These pages describe source version **0.7.47**. The project is not a universal transparent multi-GPU driver. Device ownership stays with native vendor drivers, and actual operation support depends on build options and runtime capability probes.
+> These pages describe source version **0.7.48**. The project is not a universal transparent multi-GPU driver. Device ownership stays with native vendor drivers, and actual operation support depends on build options and runtime capability probes.
 
 ## Read the documentation
 
@@ -32,8 +32,9 @@ The source repository is organized around a Linux kernel module (`kernel/`), pub
 - Synthetic GPU topologies are a userspace test fixture; they do not create hardware or establish physical multi-vendor validation.
 - The source changelog's 0.7.24 known-issues note records that the PCI enumeration use-after-free fix is source-verified only and still needs a clean-boot check on the host where it was found; the 2026-10-25 bench run does not substitute for that check on the affected machine.
 
-## Recent source changes (through v0.7.47)
+## Recent source changes (through v0.7.48)
 
+- **Power control surfaces, PSU budget, JSON IPC and cross-API dispatch (v0.7.48)** — the daemon gained hardware-verified fan control (`pwm1`/`pwm1_enable`, opt-in ownership, per-GPU hysteresis curves), amdgpu voltage-offset control (`pp_od_clk_voltage`, read-verify), and PCI runtime-PM parking reported from the kernel's `power_state`; a system-wide PSU power-budget manager allocates `capacity × (100 − margin) − reserve` across GPUs with slew-limited, read-back-verified caps. The daemon now speaks a JSON control protocol (`'MVGJ'`, 17 methods) alongside the native `'MVGL'` binary protocol — the supported path for language bindings, with Go/Rust/Python bindings verified on the live three-vendor daemon. Cross-API dispatch (`api=AUTO`) resolves each workload chunk to the best-measured backend per GPU (OpenCL C/SPIR-V, Vulkan SPIR-V, CUDA PTX). A kernel NULL dereference that killed the daemon on any memory-allocation request was fixed (uninitialised memory manager → `kmem_cache_alloc` on a NULL cache), the library's DMA-BUF P2P label now requires a measured PASS, and WoW64 fs-redir / DLL-shim compat plumbing landed.
 - **Pooled user kernels, hotplug and capability reporting (v0.7.47)** — the daemon executes client-supplied OpenCL C / SPIR-V / PTX kernels pooled across GPUs with measured-throughput partition weights and element-wise `--verify`, driven by the new `mvgal-run` tool; `DeviceRegistry` detects GPU hotplug/loss and rebalances live (and no longer double-registers identical cards); cross-GPU DMA-BUF transfers consult a measured per-pair table; the CCL transport is a real POSIX-SHM implementation; and `mvgal-caps` reports per-device Vulkan/OpenCL/CUDA/VA-API reachability with provenance. First measured pooled-vs-single speedup on record: 1.14x–1.49x (OpenCL backend, three-vendor bench).
 - **Real Vulkan compute backend and power wiring (v0.7.45–v0.7.46)** — the daemon's Vulkan backend now creates a `VkDevice` per PCI-BDF-matched `VkPhysicalDevice`, runs an embedded SPIR-V reference kernel, and CPU-validates results, validated on AMD RADV, NVIDIA proprietary and Intel Mesa including cross-GPU partitioning. A new `daemon_dispatch` ctest submits the reference workload through OpenCL, CUDA and Vulkan via `mvgal-exec`. The `[power]` section is now wired end to end: `power_curve_profile` is parsed by the daemon, `mvgal` gained `set-power-curve`/`set-power-limit`/`psu-config`/`psu-headroom`/`doctor`/`verify`/`test` subcommands, and the power manager no longer reports fabricated telemetry (50 C / 100 W / 0 RPM) when no vendor interface exists.
 - **Execution and diagnostics (v0.7.43)** — adds a daemon execution-backend contract with OpenCL and mock implementations, wires the scheduler through IPC and D-Bus, and adds `mvgal-exec` and `mvgal-doctor`. The mock exercises software paths and is not physical GPU validation.
@@ -69,7 +70,7 @@ The source repository is organized around a Linux kernel module (`kernel/`), pub
 
 ## Package artifacts
 
-The [`package/`](package/README.md) directory contains version 0.7.47 RPM, DEB, AppImage, tarball and Flatpak artifacts. Version 0.7.47 artifacts are present in this checkout. Verify package metadata and checksums when available; artifact presence does not establish remote publication or hardware validation. Consult the package README and artifact metadata for exact contents and verification details. Files in this repository do not update automatically, and their presence does not imply remote publication or hardware validation.
+The [`package/`](package/README.md) directory contains version 0.7.47 RPM, DEB, AppImage, tarball and Flatpak artifacts, built before the 0.7.48 release bump — they do not include the 0.7.48 control surfaces or the JSON protocol. Verify package metadata and checksums when available; artifact presence does not establish remote publication or hardware validation. Consult the package README and artifact metadata for exact contents and verification details. Files in this repository do not update automatically, and their presence does not imply remote publication or hardware validation.
 
 ## Updating the HTML site
 

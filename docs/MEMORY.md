@@ -1,17 +1,17 @@
 ---
 tags: [mvgal, memory, reference]
 aliases: [Memory Management, Memory]
-mvgal_version: "0.7.47"
-mvgal_verified: 2026-11-21
+mvgal_version: "0.7.48"
+mvgal_verified: 2026-11-22
 mvgal_role: reference
 mvgal_order: 9
 ---
 
 # MVGAL Memory Management
 
-> **Implementation status:** Source metadata is 0.7.47. The source changelog documents through 0.7.47. Treat design/API descriptions as available only where the relevant code path and runtime capability are verified; unsupported kernel submission and VRAM allocation return `-EOPNOTSUPP`.
+> **Implementation status:** Source metadata is 0.7.48. The source changelog documents through 0.7.48. Treat design/API descriptions as available only where the relevant code path and runtime capability are verified; unsupported kernel submission and VRAM allocation return `-EOPNOTSUPP`.
 
-**Source version:** 0.7.47 | **Updated:** November 2026
+**Source version:** 0.7.48 | **Updated:** November 2026
 
 ---
 
@@ -254,24 +254,38 @@ mvgal_error_t mvgal_memory_import_dmabuf(void *context, int fd, mvgal_buffer_t *
 - Bounce pages are allocated on demand during `map_dma_buf` and recycled by `mvgal_free_bounce_pages()`.
 - `mmap` deliberately returns `-ENODEV` (not `-EOPNOTSUPP`), with the comment explaining that the bounce buffer is not persistently mappable, whereas `-EOPNOTSUPP` would wrongly imply the ops are missing.
 
-### Daemon-side DMA-BUF gating (v0.7.47)
+### Measured DMA-BUF gating (daemon v0.7.47, library v0.7.48)
 
-The daemon's `MemoryManager` (`runtime/daemon/`) is a separate layer from the
-public API above, and since v0.7.47 it consults a **measured** per-pair table
-before attempting a direct cross-GPU dma-buf import:
-`runtime/daemon/dmabuf_pair_table.hpp` is a BDF-keyed, directional
-PASS/FAIL/SKIP table loaded at startup from `MVGAL_DMABUF_PAIRS_FILE`
-(default `/etc/mvgal/dmabuf_pairs.conf`). The producer is the
-`test_dmabuf_pairs` ctest, which performs real Vulkan dma-buf
-export/import round trips between vendor pairs and writes verdicts keyed by
-PCI BDF when `MVGAL_DMABUF_PAIRS_OUT` is set. On the 2026-11-21 three-vendor
-bench only AMD-RADV-as-exporter pairs passed; NVIDIA- and Intel-exported
-memory failed at import or submission despite advertised
-EXPORTABLE/IMPORTABLE capability flags — which is exactly why the table is
-measurement-driven rather than capability-driven. Pairs absent from the
-table still attempt the import; recorded FAIL/SKIP verdicts skip it with a
-logged reason, and the host-staging fallback applies. Decision logic is
-covered by `test_dmabuf_pair_table`.
+Two layers consult the same measured per-pair table before claiming or
+attempting a direct cross-GPU dma-buf path:
+
+- **Daemon** (`runtime/daemon/`): `MemoryManager` consults
+  `runtime/daemon/dmabuf_pair_table.hpp`, a BDF-keyed, directional
+  PASS/FAIL/SKIP table loaded at startup from `MVGAL_DMABUF_PAIRS_FILE`
+  (default `/etc/mvgal/dmabuf_pairs.conf`). The producer is the
+  `test_dmabuf_pairs` ctest, which performs real Vulkan dma-buf
+  export/import round trips between vendor pairs and writes verdicts keyed by
+  PCI BDF when `MVGAL_DMABUF_PAIRS_OUT` is set. On the 2026-11-21 three-vendor
+  bench only AMD-RADV-as-exporter pairs passed; NVIDIA- and Intel-exported
+  memory failed at import or submission despite advertised
+  EXPORTABLE/IMPORTABLE capability flags — which is exactly why the table is
+  measurement-driven rather than capability-driven. Pairs absent from the
+  table still attempt the import; recorded FAIL/SKIP verdicts skip it with a
+  logged reason, and the host-staging fallback applies. Decision logic is
+  covered by `test_dmabuf_pair_table`.
+- **Library planner** (`src/userspace/memory/`, v0.7.48):
+  `mvgal_dmabuf_p2p_is_supported()` previously returned true for any pair of
+  enabled GPUs, so `mvgal_dmabuf_get_copy_method()` advertised
+  `MVGAL_MEMORY_COPY_DMA_BUF` for every ordered pair — including the four
+  cross-vendor pairs on the validation bench that fail at driver level —
+  while the bytes actually moved through host staging. The new C reader
+  `src/userspace/memory/mvgal_dmabuf_pair_table.c` reads the same file
+  (env override, then the `/etc/mvgal/dmabuf_pairs.conf` default) on every
+  query, keyed by the GPU descriptor's own PCI address, and reports `DMA_BUF`
+  only for a measured `PASS`; `FAIL`/`SKIP`/unknown report `CPU`.
+  `mvgal_dmabuf_copy_gpu_to_gpu()` also returns `NOT_SUPPORTED` instead of
+  dereferencing a NULL host mapping in its CPU fallback paths. Covered by
+  `test_dmabuf_measured_gating` (31 assertions).
 
 The same release removed fabricated results from the daemon memory manager:
 `allocateOnGpu()` fails instead of returning a synthetic GPU address,

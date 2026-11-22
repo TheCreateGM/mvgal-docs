@@ -1,15 +1,15 @@
 ---
 tags: [mvgal, hardware, compatibility, reference]
 aliases: [Hardware Compatibility, Hardware]
-mvgal_version: "0.7.47"
-mvgal_verified: 2026-11-21
+mvgal_version: "0.7.48"
+mvgal_verified: 2026-11-22
 mvgal_role: reference
 mvgal_order: 12
 ---
 
 # MVGAL Hardware Compatibility
 
-> Source metadata is **0.7.47**; the source changelog documents releases through **0.7.47**. This page describes discovery and probed interfaces, not certification of GPU workload execution.
+> Source metadata is **0.7.48**; the source changelog documents releases through **0.7.48**. This page describes discovery and probed interfaces, not certification of GPU workload execution.
 
 ## GPU discovery
 
@@ -76,3 +76,10 @@ The source tree's `docs/HARDWARE_VALIDATION_2026-11-21.md` records a later pass 
 - **First measured pooled-vs-single speedup** (`bench_pooled_vs_single.sh`): the OpenCL backend's partitioned dispatch beat the best single GPU by 1.14x–1.49x at 1M–33M elements (with per-chunk CPU validation inside the pooled time), while the Vulkan backend's partitioned dispatch was 1.5x–2.8x *slower* — the Intel Arc A380 dominates that backend 3–5x and the planner's heuristic weights ran the pool at the slowest chunk's pace. v0.7.47 replaced heuristic weights with measured-throughput EWMA and added projected-time auto-fallback to best-single. One trivially parallel reference kernel; graphics workloads are not represented.
 
 The same pass added `mvgal-caps`, measured on this host: all three devices attributed for Vulkan/OpenCL/VA-API, CUDA available on the NVIDIA device only, `llvmpipe` correctly left unattributed, and the kernel module's virtual render node skipped with a reason. See the source document for the full per-device table, caveats and log references.
+
+The source tree's `docs/AUDIT_2026-11-22.md` and `docs/TEST_REPORT.md` plus `docs/hardware_logs/2026-11-22/` record the 0.7.48 pass on the same three-vendor host (kernel 7.3.4-300.fc45, Fedora 45, NVIDIA driver 620.70.06, Mesa 26.2.7; assessment ctest **55 PASS / 1 SKIP** across 56 entries, `hotplug_real` privilege-gated). Results that matter for compatibility planning:
+
+- **Fan/voltage/parking control is measured, not assumed** (`fan_vf_control.log`, `pci_runtime_pm.log`). AMD Navi 24 exposes `pwm1`/`pwm1_enable` but both are root-only — an unprivileged duty write reports `refused`. NVIDIA GA107 exposes no hwmon fan control (NVML lacks the `pwm1_enable` path) — enabling fan control is refused, not emulated. Intel DG2's `i915` hwmon exports only `temp1_input`/`fan1_input` — `no-hardware-path`. **No GPU on the bench exposes `pp_od_clk_voltage` or `gpu_od/`**, so every voltage-offset request reports `no-hardware-path` and the read-back-verify branch has never run on real hardware. `power/control` read `auto` on AMD and NVIDIA, `on` on Intel (the driver's own choice).
+- **Cross-API AUTO dispatch measured** (`auto_dispatch.log`): a multi-form user kernel (`--kernel`/`--spirv`/`--ptx`) resolved chunks to OpenCL (NVIDIA), Vulkan (Intel) and OpenCL (AMD); the pooled result matched the single-GPU reference exactly.
+- **Library DMA-BUF P2P label now requires measured evidence** (`p2p_label_xcheck.log`): `mvgal_dmabuf_p2p_is_supported()`/`mvgal_dmabuf_get_copy_method()` consult the same measured pair table as the daemon and report `CPU` for FAIL/SKIP/unknown pairs.
+- **Kernel allocation NULL dereference fixed**: `memory_alloc_e2e` drives both IPC protocols and requires the daemon to still be answering — previously any allocation request killed it.

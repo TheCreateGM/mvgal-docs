@@ -1,15 +1,15 @@
 ---
 tags: [mvgal, troubleshooting, guide]
 aliases: [Troubleshooting, FAQ]
-mvgal_version: "0.7.47"
-mvgal_verified: 2026-11-21
+mvgal_version: "0.7.48"
+mvgal_verified: 2026-11-22
 mvgal_role: guide
 mvgal_order: 4
 ---
 
 # MVGAL Troubleshooting Guide
 
-> Source metadata is **0.7.47**; the source changelog documents releases through **0.7.47**. Unsupported kernel submission and VRAM allocation paths return `-EOPNOTSUPP`. Diagnose the installed build and the specific capability in question.
+> Source metadata is **0.7.48**; the source changelog documents releases through **0.7.48**. Unsupported kernel submission and VRAM allocation paths return `-EOPNOTSUPP`. Diagnose the installed build and the specific capability in question.
 
 ## Start with supported diagnostics
 
@@ -276,6 +276,30 @@ DMA-BUF actually work between these two cards", the measured answer is the
 pair table the daemon consults — see
 [HARDWARE_COMPATIBILITY.md](HARDWARE_COMPATIBILITY.md) for the 2026-11-21
 matrix.
+
+## Fan, voltage-offset or parking command reports an outcome other than `verified`
+
+Since v0.7.48 the `mvgal` power-control commands print one of six outcomes
+and exit non-zero unless the hardware confirmed the change. Read the outcome
+before assuming a bug:
+
+- `refused` — the driver/hardware rejected the write. On the validation
+  bench this is what an unprivileged fan-duty write reports on AMD (the
+  `pwm1`/`pwm1_enable` nodes are root-only) and what NVIDIA fan control
+  reports (NVML has no `pwm1_enable` path — it is refused, not emulated).
+- `no-hardware-path` — the GPU exposes no interface MVGAL can use (e.g.
+  Intel DG2's `i915` hwmon has no fan-control node; no bench GPU exposes
+  `pp_od_clk_voltage`, so every voltage-offset request lands here).
+- `not-managed` — the opt-in is closed (`enable_fan_control` /
+  `enable_pci_runtime_pm` off) and nothing was written.
+- `written-unverified` — the write landed but no sensor can prove the
+  effect; a real steady state, not a failure.
+
+`mvgal fan-status` shows `hw-mode` (the board's `pwm1_enable` value) next to
+MVGAL's `managed` flag — a GPU can show `manual` with nobody driving it.
+`mvgal park-status --json` separates the requested transition from
+`parked_measured`, which requires the kernel's `power_state` to read
+D3hot/D3cold. See [Power Management](POWER_MANAGEMENT.md).
 
 ## Operation reports unsupported
 

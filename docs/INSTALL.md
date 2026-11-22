@@ -1,17 +1,17 @@
 ---
 tags: [mvgal, install, guide]
 aliases: [Installation, Install]
-mvgal_version: "0.7.47"
-mvgal_verified: 2026-11-21
+mvgal_version: "0.7.48"
+mvgal_verified: 2026-11-22
 mvgal_role: guide
 mvgal_order: 2
 ---
 
 # MVGAL Installation Guide
 
-> **Implementation status:** Source metadata is 0.7.47. The source changelog documents through 0.7.47. Treat design/API descriptions as available only where the relevant code path and runtime capability are verified; unsupported kernel submission and VRAM allocation return `-EOPNOTSUPP`.
+> **Implementation status:** Source metadata is 0.7.48. The source changelog documents through 0.7.48. Treat design/API descriptions as available only where the relevant code path and runtime capability are verified; unsupported kernel submission and VRAM allocation return `-EOPNOTSUPP`.
 
-**Source version:** 0.7.47 | **Updated:** November 2026
+**Source version:** 0.7.48 | **Updated:** November 2026
 
 ---
 
@@ -237,7 +237,17 @@ thermal_threshold = 85
 critical_threshold = 95
 power_curve = 0:30,25:50,50:70,75:90,100:100
 # power_curve_profile = balanced   # silent|balanced|performance|custom (v0.7.46)
+psu_capacity_watts = 0
+psu_safety_margin_percent = 20
+psu_system_reserve_watts = 0        # v0.7.48
+psu_budget_slew_percent = 10        # v0.7.48
+enable_psu_headroom = false
 enable_dvfs = true
+enable_fan_control = false          # v0.7.48: MVGAL may take a fan out of firmware control
+enable_pci_runtime_pm = false       # v0.7.48: park on the idle machine's PARK transition
+allow_d3cold_override = true        # v0.7.48
+# fan_profile / fan_curve / fan_poll_interval_ms / fan_hysteresis_percent = 5
+# voltage_offset_mv = 0             # v0.7.48: mV against the AMD OD table
 
 [debug]
 cuda_debug = false

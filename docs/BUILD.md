@@ -1,15 +1,15 @@
 ---
 tags: [mvgal, build, guide]
 aliases: [Build Guide, Building, Compile]
-mvgal_version: "0.7.47"
-mvgal_verified: 2026-11-21
+mvgal_version: "0.7.48"
+mvgal_verified: 2026-11-22
 mvgal_role: guide
 mvgal_order: 14
 ---
 
 # MVGAL Build Guide
 
-> Source metadata is **0.7.47**; the source changelog documents releases through **0.7.47**. This guide reflects the checked-in CMake, Meson, and Cargo manifests. A successful build does not mean all hardware operations are supported.
+> Source metadata is **0.7.48**; the source changelog documents releases through **0.7.48**. This guide reflects the checked-in CMake, Meson, and Cargo manifests. A successful build does not mean all hardware operations are supported.
 
 ## Requirements
 
@@ -77,7 +77,7 @@ Distribution packaging definitions are under `packaging/`; artifact names and in
 ## Packaging
 
 > [!info]
-> Historical build record: the earlier v0.7.20 source RPM and package pipeline were exercised in October 2026. That record does not describe the current 0.7.47 release or establish its publication state. See [`package/README.md`](../package/README.md) for files present in this docs checkout.
+> Historical build record: the earlier v0.7.20 source RPM and package pipeline were exercised in October 2026. That record does not describe the current 0.7.48 release or establish its publication state. See [`package/README.md`](../package/README.md) for files present in this docs checkout.
 
 ### Source RPM
 
@@ -114,12 +114,14 @@ the chroot probe.
 ### Distribution matrix
 
 COPR build **#11261576** (0.7.39) is green on **all 60 chroots** in the
-project. The current release, **0.7.47**, was built the same way
+project. The latest packaged release, **0.7.47**, was built the same way
 (`scripts/mksrpm.sh` verified all version sources agree; the SRPM
 `mvgal-0.7.47-1.fc45.src.rpm` built clean) and COPR build **11371436**
 succeeded (the 0.7.46 SRPM built cleanly as well, with COPR build
 **11324792** green on all 60 enabled chroots). The `mvgal-packages`
-Jenkins job produced the multi-format artifacts for 0.7.47 (build #36). The chroot list
+Jenkins job produced the multi-format artifacts for 0.7.47 (build #36).
+Source release **0.7.48** (2026-11-22) has no packaged artifacts in this
+checkout yet — the `package/` directory still holds the 0.7.47 set. The chroot list
 covers `fedora-43`, `fedora-44`, `fedora-45`, `fedora-eln` and
 `fedora-rawhide`; `rhel-8/9/10` and `rhel+epel-8/9/10`; `almalinux-9/10`,
 `almalinux-kitten-10` and `alma+epel-9/10`; `centos-stream-8/9/10` and

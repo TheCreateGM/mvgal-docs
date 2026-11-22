@@ -1,8 +1,8 @@
 ---
 tags: [mvgal, steam, proton, guide]
 aliases: [Steam Integration, Steam, Proton]
-mvgal_version: "0.7.47"
-mvgal_verified: 2026-11-21
+mvgal_version: "0.7.48"
+mvgal_verified: 2026-11-22
 mvgal_role: guide
 mvgal_order: 15
 ---
@@ -13,9 +13,9 @@ mvgal_order: 15
 > Two facts about the current tree govern almost everything on this page:
 >
 > 1. **The Vulkan interception layer is real and installed. The frame pacer is not connected to anything.** `mvgal_fp_create()` is called once at daemon start and a metrics callback is attached, but **no code in the tree ever calls `mvgal_fp_submit_frame()`**. The pacer maintains statistics; it does not pace any frames.
-> 2. **`compat/steam/` and `compat/wow64/` are not built.** Neither directory has a `CMakeLists.txt`, so the top-level `add_subdirectory(compat)` is skipped. The Proton plugin and the WoW64 thunk layer in those directories are dormant source.
+> 2. **`compat/steam/` is not built; `compat/wow64/` and `compat/windows/` now are (v0.7.48, under `MVGAL_ENABLE_FULL_STACK`).** `compat/steam/` and the other bridge directories still have no `CMakeLists.txt`. Since v0.7.48 `compat/wow64/` builds `libmvgal_wow64_fs_redir.so` (a WoW64 filesystem-redirection path-mapping service with the `mvgal-wow64-redir` tool — explicitly **not** connected to Wine/Proton) and `compat/windows/` builds `libmvgal_dll_shim.so` (a DLL hotfix name→handler registry — plumbing only, no export set or Wine loader integration). The Proton plugin and the WoW64 thunk layer remain dormant source.
 
-**Source version:** 0.7.47
+**Source version:** 0.7.48
 **Date:** November 2026
 
 ---
@@ -115,7 +115,7 @@ The tool manifest is KeyValues, not JSON:
 ```
 
 > [!warning] Two problems with the shipped VDFs
-> - The tool ID and display name still say **0.2.2**, and the source release is 0.7.47.
+> - The tool ID and display name still say **0.2.2**, and the source release is 0.7.48.
 > - `MVGAL_NTSYNC_ENABLE` is set here but **no code reads it**. The NTSYNC userspace library in `compat/ntsync/ntsync.c` does not consult any environment variable; it opens `/dev/mvgal_ntsync` directly.
 
 ### 2.3 Environment Variables

@@ -1,6 +1,6 @@
 # MVGAL Package Artifacts
 
-This directory currently contains package files named for MVGAL **0.7.47**, produced by the `mvgal-packages` Jenkins job (build #36). The current source release is **0.7.47**; its SRPM was built cleanly and COPR build 11371436 succeeded. Package file presence does not establish remote publication or hardware validation. No `SHA256SUMS` or `BUILD-INFO.txt` manifest is present in this checkout — verify package metadata and signatures before installing.
+This directory currently contains package files named for MVGAL **0.7.47**, produced by the `mvgal-packages` Jenkins job (build #36). The current source release is **0.7.48**; the 0.7.47 artifacts predate it and do not include the 0.7.48 control surfaces, PSU budget or JSON protocol. The 0.7.47 SRPM was built cleanly and COPR build 11371436 succeeded. Package file presence does not establish remote publication or hardware validation. No `SHA256SUMS` or `BUILD-INFO.txt` manifest is present in this checkout — verify package metadata and signatures before installing.
 
 ## Files present
 

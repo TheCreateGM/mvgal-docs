@@ -1,17 +1,17 @@
 ---
 tags: [mvgal, api, reference]
 aliases: [API Reference, API]
-mvgal_version: "0.7.47"
-mvgal_verified: 2026-11-21
+mvgal_version: "0.7.48"
+mvgal_verified: 2026-11-22
 mvgal_role: reference
 mvgal_order: 8
 ---
 
 # MVGAL Public API Reference
 
-> **Implementation status:** Source metadata is 0.7.47. The source changelog documents through 0.7.47. Treat design/API descriptions as available only where the relevant code path and runtime capability are verified; unsupported kernel submission and VRAM allocation return `-EOPNOTSUPP`.
+> **Implementation status:** Source metadata is 0.7.48. The source changelog documents through 0.7.48. Treat design/API descriptions as available only where the relevant code path and runtime capability are verified; unsupported kernel submission and VRAM allocation return `-EOPNOTSUPP`.
 
-**Source version:** 0.7.47 | **Header:** `#include <mvgal/mvgal.h>`
+**Source version:** 0.7.48 | **Header:** `#include <mvgal/mvgal.h>`
 
 ---
 
@@ -538,9 +538,16 @@ mvgal_error_t mvgal_ipc_receive(int fd, mvgal_ipc_message_type_t *type_out,
                                 uint64_t *request_id_out);
 ```
 
-Every client call takes the connected file descriptor as its first argument, and `send`/`receive` both carry a `request_id` so a caller can match responses to requests. The wire header (`src/userspace/daemon/ipc.c`) is `MVGAL_IPC_MAGIC 0x4D564741` ("MVGA"), version `1`, then `message_type`, `payload_size`, and `request_id`.
+Every client call takes the connected file descriptor as its first argument, and `send`/`receive` both carry a `request_id` so a caller can match responses to requests.
 
-**IPC Message Types:**
+**Wire protocols (v0.7.48).** The runtime daemon (`runtime/daemon/ipc_server.hpp`) accepts two protocols on the same Unix socket; the client picks one with the magic in its first frame and the choice is fixed for the connection:
+
+- **Native binary (`'MVGL'` = `0x4D56474C`)**: a 28-byte header of seven `uint32` fields in network byte order — magic, version, message_type, request_id, payload_size, flags, reserved — followed by a packed C-struct payload. `IPC_VERSION` is **2** (the per-GPU fan-status record grew a field in 0.7.48); an unknown version is refused. Native payloads are byte-exact structs, so clients must match the layout.
+- **JSON (`'MVGJ'` = `0x4D56474A`)**: the same frame header with a UTF-8 JSON document as the payload — the supported path for language bindings, with 17 methods (`ping`, `query_devices`, `query_capabilities`, `get_statistics`, `get_power_status`, `get_fan_status`, `get_voltage_offset_status`, `get_parking_status`, `get_scheduling_mode`, `set_scheduling_mode`, `set_gpu_enabled`, `set_gpu_priority`, `submit_workload`, `wait_workload`, `workload_report`, `alloc_memory`, `free_memory`). Implementation: `runtime/daemon/json_api.cpp` over the same daemon objects as the native handlers, plus `json_lite.cpp`, a strict RFC 8259 subset parser written in-tree. Specification: `docs/IPC_PROTOCOL.md` in the source tree.
+
+The `mvgal_ipc.h` client functions in `src/userspace/daemon/ipc.c` speak the native `MVGL` wire protocol so they interoperate with the shipped daemon (an earlier revision spoke a third, unimplemented format — "daemon accepts but never responds"). A legacy `MVGA` (`0x4D564741`) header exists in the same file for the userspace daemon's own server loop, now at version 2.
+
+**Public-header message types** (`mvgal_ipc.h`, used by the userspace client wrappers):
 
 | Type | Value | Description |
 |------|-------|-------------|
@@ -555,6 +562,8 @@ Every client call takes the connected file descriptor as its first argument, and
 | `MVGAL_IPC_MSG_CONFIG_GET` | 8 | Get configuration |
 | `MVGAL_IPC_MSG_CONFIG_SET` | 9 | Set configuration |
 | `MVGAL_IPC_MSG_ERROR` | 10 | Error response |
+
+**Daemon wire message types** (`IpcMessageType` in `ipc_server.hpp`, native protocol) include `HELLO` = 0, `SUBMIT_KERNEL` = 32, `WORKLOAD_REPORT` = 33, `GET_POWER_STATUS` = 53, `GET_FAN_STATUS` = 54, `SET_FAN_CONTROL` = 55, `SET_FAN_SPEED` = 56, `SET_FAN_CURVE` = 57, `GET_VOLTAGE_OFFSET_STATUS` = 58, `SET_VOLTAGE_OFFSET` = 59, `GET_PARKING_STATUS` = 64, `SET_PCI_RUNTIME_PM` = 65; see `docs/IPC_PROTOCOL.md` in the source tree for the complete table.
 
 ## Collective Communication API (`mvgal_ccl.h`)
 
@@ -805,7 +814,20 @@ MVGAL_STRATEGY_CUSTOM          = 100
 MVGAL_API_VULKAN   MVGAL_API_OPENGL   MVGAL_API_OPENCL
 MVGAL_API_CUDA     MVGAL_API_D3D11    MVGAL_API_D3D12
 MVGAL_API_METAL    MVGAL_API_WEBGPU   MVGAL_API_VA_API
+MVGAL_API_SYCL     (1ULL << 9)
 ```
+
+For daemon workload dispatch there is a separate `WorkloadApi` enum
+(`runtime/daemon/execution_backend.hpp`) with values `NONE`, `OPENCL`,
+`VULKAN`, `CUDA`, `SYCL`, and — since v0.7.48 — `AUTO` (6). `AUTO` is not an
+API: the scheduler resolves it per GPU before any submit, picking the
+backend with the best measured throughput that can consume the workload's
+program form (OpenCL C or OpenCL-environment SPIR-V, Vulkan SPIR-V, or CUDA
+PTX), so one element-range workload's chunks can run on different vendor
+APIs. The resolution is recorded per chunk and reported in `WORKLOAD_REPORT`;
+a workload that resolves to one GPU falls back to plain single dispatch. See
+`docs/USER_KERNELS.md` ("Cross-API dispatch") and `mvgal-exec --api auto`
+/ `mvgal-run --auto` in the source tree.
 
 ### `mvgal_feature_flags_t`
 

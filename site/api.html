@@ -22,7 +22,7 @@
 <meta name="twitter:title" content="API Reference — MVGAL Documentation">
 <meta name="twitter:description" content="Public C API reference for MVGAL: initialization, context management, execution control, scheduling strategies, stats, fences and semaphores.">
 <meta name="twitter:image" content="https://thecreategm.github.io/mvgal-docs/site/favicon.svg">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "API Reference — MVGAL Documentation", "name": "API Reference — MVGAL Documentation", "description": "Public C API reference for MVGAL: initialization, context management, execution control, scheduling strategies, stats, fences and semaphores.", "url": "https://thecreategm.github.io/mvgal-docs/site/api.html", "inLanguage": "en", "isPartOf": {"@type": "WebSite", "name": "MVGAL Documentation", "url": "https://thecreategm.github.io/mvgal-docs/site/index.html"}, "publisher": {"@type": "Organization", "name": "MVGAL", "logo": {"@type": "ImageObject", "url": "https://thecreategm.github.io/mvgal-docs/site/favicon.svg"}}, "about": "Multi-Vendor GPU Aggregation Layer for Linux", "keywords": "MVGAL C API, mvgal_init, context management, execution control, scheduling strategy, fences, semaphores, mvgal_ functions", "datePublished": "2026-08-31", "dateModified": "2026-11-21", "breadcrumb": {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://thecreategm.github.io/mvgal-docs/site/index.html"}, {"@type": "ListItem", "position": 2, "name": "API Reference — MVGAL Documentation", "item": "https://thecreategm.github.io/mvgal-docs/site/api.html"}]}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "API Reference — MVGAL Documentation", "name": "API Reference — MVGAL Documentation", "description": "Public C API reference for MVGAL: initialization, context management, execution control, scheduling strategies, stats, fences and semaphores.", "url": "https://thecreategm.github.io/mvgal-docs/site/api.html", "inLanguage": "en", "isPartOf": {"@type": "WebSite", "name": "MVGAL Documentation", "url": "https://thecreategm.github.io/mvgal-docs/site/index.html"}, "publisher": {"@type": "Organization", "name": "MVGAL", "logo": {"@type": "ImageObject", "url": "https://thecreategm.github.io/mvgal-docs/site/favicon.svg"}}, "about": "Multi-Vendor GPU Aggregation Layer for Linux", "keywords": "MVGAL C API, mvgal_init, context management, execution control, scheduling strategy, fences, semaphores, mvgal_ functions", "datePublished": "2026-08-31", "dateModified": "2026-11-22", "breadcrumb": {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://thecreategm.github.io/mvgal-docs/site/index.html"}, {"@type": "ListItem", "position": 2, "name": "API Reference — MVGAL Documentation", "item": "https://thecreategm.github.io/mvgal-docs/site/api.html"}]}}</script>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -49,7 +49,7 @@
     </a>
     <a href="changelog.html" class="btn btn-sm">
       <svg class="octicon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 2H14v5.5l-5.8 5.8a1 1 0 0 1-1.4 0L2 8.8a1 1 0 0 1 0-1.4Z"/><circle cx="11" cy="5" r="1"/></svg>
-      <span>v0.7.47</span>
+      <span>v0.7.48</span>
     </a>
   </div>
 </header>
@@ -76,7 +76,7 @@
 
   var searchInput = document.getElementById('docs-search');
   var searchResults = document.getElementById('docs-search-results');
-  var searchPages = [{"href": "quickstart.html", "title": "Quick Start", "description": "Inspect an installed MVGAL build, enumerate GPUs, and check daemon status. Package availability varies by distribution."}, {"href": "install.html", "title": "Installation", "description": "Review package availability or build MVGAL from source. Includes prerequisites and Secure Boot notes."}, {"href": "secure_boot.html", "title": "Secure Boot & MOK Enrollment", "description": "Enroll the MVGAL signing key with MOK for Secure Boot systems: mvgal-enroll-mok, manual enrollment, verification with mokutil, and troubleshooting."}, {"href": "build.html", "title": "Building", "description": "Build MVGAL from source with CMake, Meson or Zig on Fedora and RHEL. Prerequisites, build options, targets and packaging."}, {"href": "architecture.html", "title": "Architecture", "description": "MVGAL system architecture, kernel module, userspace runtime and API layers: kernel HAL, vendor drivers, runtime daemon, execution engine, scheduler, Rust safety crates, API interception and tooling."}, {"href": "codebase.html", "title": "Codebase Map", "description": "Directory-level guide to MVGAL source modules, build entry points and subsystem ownership."}, {"href": "design.html", "title": "Design", "description": "MVGAL design goals, component boundaries, and distinctions between proposed and verified behavior."}, {"href": "api.html", "title": "API Reference", "description": "Public C API reference for MVGAL: initialization, context management, execution control, scheduling strategies, stats, fences and semaphores."}, {"href": "strategies.html", "title": "Scheduling Strategies", "description": "Public MVGAL scheduling strategy identifiers and the current limitations on runtime dispatch."}, {"href": "memory.html", "title": "Memory Management", "description": "MVGAL memory APIs and runtime capability limits for allocation, DMA-BUF, and peer transfers."}, {"href": "hardware.html", "title": "Hardware Compatibility", "description": "Recognized PCI GPU vendors, native driver ownership, and how to inspect runtime capability reports."}, {"href": "steam.html", "title": "Steam / Proton", "description": "Steam and Proton helper components, their environment variables, and capability-dependent behavior."}, {"href": "power.html", "title": "Power Management", "description": "MVGAL power interfaces and capability-dependent vendor controls; unsupported operations are reported explicitly."}, {"href": "troubleshooting.html", "title": "Troubleshooting", "description": "Troubleshoot MVGAL: daemon not starting, Vulkan layer missing, Secure Boot / MOK failures, GPU not detected, kernel module, common fixes and diagnostics."}, {"href": "status.html", "title": "Project Status", "description": "MVGAL source version, release provenance, and verified runtime capability boundaries."}, {"href": "changelog.html", "title": "Changelog", "description": "MVGAL release history and changelog: source release history through v0.7.47, bug fixes, new features, known issues and release notes."}];
+  var searchPages = [{"href": "quickstart.html", "title": "Quick Start", "description": "Inspect an installed MVGAL build, enumerate GPUs, and check daemon status. Package availability varies by distribution."}, {"href": "install.html", "title": "Installation", "description": "Review package availability or build MVGAL from source. Includes prerequisites and Secure Boot notes."}, {"href": "secure_boot.html", "title": "Secure Boot & MOK Enrollment", "description": "Enroll the MVGAL signing key with MOK for Secure Boot systems: mvgal-enroll-mok, manual enrollment, verification with mokutil, and troubleshooting."}, {"href": "build.html", "title": "Building", "description": "Build MVGAL from source with CMake, Meson or Zig on Fedora and RHEL. Prerequisites, build options, targets and packaging."}, {"href": "architecture.html", "title": "Architecture", "description": "MVGAL system architecture, kernel module, userspace runtime and API layers: kernel HAL, vendor drivers, runtime daemon, execution engine, scheduler, Rust safety crates, API interception and tooling."}, {"href": "codebase.html", "title": "Codebase Map", "description": "Directory-level guide to MVGAL source modules, build entry points and subsystem ownership."}, {"href": "design.html", "title": "Design", "description": "MVGAL design goals, component boundaries, and distinctions between proposed and verified behavior."}, {"href": "api.html", "title": "API Reference", "description": "Public C API reference for MVGAL: initialization, context management, execution control, scheduling strategies, stats, fences and semaphores."}, {"href": "strategies.html", "title": "Scheduling Strategies", "description": "Public MVGAL scheduling strategy identifiers and the current limitations on runtime dispatch."}, {"href": "memory.html", "title": "Memory Management", "description": "MVGAL memory APIs and runtime capability limits for allocation, DMA-BUF, and peer transfers."}, {"href": "hardware.html", "title": "Hardware Compatibility", "description": "Recognized PCI GPU vendors, native driver ownership, and how to inspect runtime capability reports."}, {"href": "steam.html", "title": "Steam / Proton", "description": "Steam and Proton helper components, their environment variables, and capability-dependent behavior."}, {"href": "power.html", "title": "Power Management", "description": "MVGAL power interfaces and capability-dependent vendor controls; unsupported operations are reported explicitly."}, {"href": "troubleshooting.html", "title": "Troubleshooting", "description": "Troubleshoot MVGAL: daemon not starting, Vulkan layer missing, Secure Boot / MOK failures, GPU not detected, kernel module, common fixes and diagnostics."}, {"href": "status.html", "title": "Project Status", "description": "MVGAL source version, release provenance, and verified runtime capability boundaries."}, {"href": "changelog.html", "title": "Changelog", "description": "MVGAL release history and changelog: source release history through v0.7.48, bug fixes, new features, known issues and release notes."}];
   function closeSearch() {
     if (!searchInput || !searchResults) return;
     searchResults.hidden = true;
@@ -153,7 +153,7 @@
 <nav class="sidebar">
 <div class="sidebar-brand">
   <div class="sb-title"><svg class="octicon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.8 4.6a1.2 1.2 0 0 1 1.2-1.2h2.7l1.5 1.8h5.6a1.2 1.2 0 0 1 1.2 1.2v5.2a1.2 1.2 0 0 1-1.2 1.2H3a1.2 1.2 0 0 1-1.2-1.2Z"/></svg> Documentation</div>
-  <div class="sb-sub">v0.7.47 · GPL-2.0/3.0 · MIT/Apache-2.0</div>
+  <div class="sb-sub">v0.7.48 · GPL-2.0/3.0 · MIT/Apache-2.0</div>
 </div>
 <div class="sidebar-section-title">Getting Started</div>
 <div class="sidebar-section">
@@ -218,7 +218,7 @@
 
 <div class="page-header">
   <div class="page-header-main">
-    <div class="page-chips"><span class="page-chip"><span class="chip-icon"><svg class="octicon" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 2H14v5.5l-5.8 5.8a1 1 0 0 1-1.4 0L2 8.8a1 1 0 0 1 0-1.4Z"/><circle cx="11" cy="5" r="1"/></svg></span>v0.7.47</span><span class="page-chip"><span class="chip-icon"><svg class="octicon" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8.5 3.2 3.2L13 5"/></svg></span>2026-11-21</span><span class="page-chip"><span class="chip-icon"><svg class="octicon" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.6 3.1A1 1 0 0 1 3.6 2.1H13v10.8H3.6a1 1 0 0 0-1 1Z"/><path d="M2.6 12.9a1 1 0 0 0 1 1H13"/></svg></span>reference</span></div>
+    <div class="page-chips"><span class="page-chip"><span class="chip-icon"><svg class="octicon" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 2H14v5.5l-5.8 5.8a1 1 0 0 1-1.4 0L2 8.8a1 1 0 0 1 0-1.4Z"/><circle cx="11" cy="5" r="1"/></svg></span>v0.7.48</span><span class="page-chip"><span class="chip-icon"><svg class="octicon" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8.5 3.2 3.2L13 5"/></svg></span>2026-11-22</span><span class="page-chip"><span class="chip-icon"><svg class="octicon" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.6 3.1A1 1 0 0 1 3.6 2.1H13v10.8H3.6a1 1 0 0 0-1 1Z"/><path d="M2.6 12.9a1 1 0 0 0 1 1H13"/></svg></span>reference</span></div>
     <div class="page-tags"><a class="tag-pill" href="#"><svg class="octicon" width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 2H14v5.5l-5.8 5.8a1 1 0 0 1-1.4 0L2 8.8a1 1 0 0 1 0-1.4Z"/><circle cx="11" cy="5" r="1"/></svg>api</a><a class="tag-pill" href="#"><svg class="octicon" width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 2H14v5.5l-5.8 5.8a1 1 0 0 1-1.4 0L2 8.8a1 1 0 0 1 0-1.4Z"/><circle cx="11" cy="5" r="1"/></svg>reference</a></div>
   </div>
   <div class="page-header-actions">
@@ -237,9 +237,9 @@
 <div class="doc-body">
 <h1 id="mvgal-public-api-reference">MVGAL Public API Reference<a class="anchor-link" href="#mvgal-public-api-reference" aria-label="Permalink to this section"></a></h1>
 <blockquote>
-<p><strong>Implementation status:</strong> Source metadata is 0.7.47. The source changelog documents through 0.7.47. Treat design/API descriptions as available only where the relevant code path and runtime capability are verified; unsupported kernel submission and VRAM allocation return <code>-EOPNOTSUPP</code>.</p>
+<p><strong>Implementation status:</strong> Source metadata is 0.7.48. The source changelog documents through 0.7.48. Treat design/API descriptions as available only where the relevant code path and runtime capability are verified; unsupported kernel submission and VRAM allocation return <code>-EOPNOTSUPP</code>.</p>
 </blockquote>
-<p><strong>Source version:</strong> 0.7.47 | <strong>Header:</strong> <code>#include &lt;mvgal/mvgal.h&gt;</code></p>
+<p><strong>Source version:</strong> 0.7.48 | <strong>Header:</strong> <code>#include &lt;mvgal/mvgal.h&gt;</code></p>
 <hr>
 <h2 id="public-c-headers">Public C Headers<a class="anchor-link" href="#public-c-headers" aria-label="Permalink to this section"></a></h2>
 <p>MVGAL currently contains 31 public C headers under <code>include/mvgal/</code>. The main header <code>mvgal.h</code> includes all core subsystem headers.</p>
@@ -790,8 +790,14 @@ mvgal_error_t mvgal_ipc_receive(int fd, mvgal_ipc_message_type_t *type_out,
                                 size_t *payload_size_out,
                                 uint64_t *request_id_out);
 </code></pre>
-<p>Every client call takes the connected file descriptor as its first argument, and <code>send</code>/<code>receive</code> both carry a <code>request_id</code> so a caller can match responses to requests. The wire header (<code>src/userspace/daemon/ipc.c</code>) is <code>MVGAL_IPC_MAGIC 0x4D564741</code> ("MVGA"), version <code>1</code>, then <code>message_type</code>, <code>payload_size</code>, and <code>request_id</code>.</p>
-<p><strong>IPC Message Types:</strong></p>
+<p>Every client call takes the connected file descriptor as its first argument, and <code>send</code>/<code>receive</code> both carry a <code>request_id</code> so a caller can match responses to requests.</p>
+<p><strong>Wire protocols (v0.7.48).</strong> The runtime daemon (<code>runtime/daemon/ipc_server.hpp</code>) accepts two protocols on the same Unix socket; the client picks one with the magic in its first frame and the choice is fixed for the connection:</p>
+<ul>
+<li><strong>Native binary (<code>'MVGL'</code> = <code>0x4D56474C</code>)</strong>: a 28-byte header of seven <code>uint32</code> fields in network byte order — magic, version, message_type, request_id, payload_size, flags, reserved — followed by a packed C-struct payload. <code>IPC_VERSION</code> is <strong>2</strong> (the per-GPU fan-status record grew a field in 0.7.48); an unknown version is refused. Native payloads are byte-exact structs, so clients must match the layout.</li>
+<li><strong>JSON (<code>'MVGJ'</code> = <code>0x4D56474A</code>)</strong>: the same frame header with a UTF-8 JSON document as the payload — the supported path for language bindings, with 17 methods (<code>ping</code>, <code>query_devices</code>, <code>query_capabilities</code>, <code>get_statistics</code>, <code>get_power_status</code>, <code>get_fan_status</code>, <code>get_voltage_offset_status</code>, <code>get_parking_status</code>, <code>get_scheduling_mode</code>, <code>set_scheduling_mode</code>, <code>set_gpu_enabled</code>, <code>set_gpu_priority</code>, <code>submit_workload</code>, <code>wait_workload</code>, <code>workload_report</code>, <code>alloc_memory</code>, <code>free_memory</code>). Implementation: <code>runtime/daemon/json_api.cpp</code> over the same daemon objects as the native handlers, plus <code>json_lite.cpp</code>, a strict RFC 8259 subset parser written in-tree. Specification: <code>docs/IPC_PROTOCOL.md</code> in the source tree.</li>
+</ul>
+<p>The <code>mvgal_ipc.h</code> client functions in <code>src/userspace/daemon/ipc.c</code> speak the native <code>MVGL</code> wire protocol so they interoperate with the shipped daemon (an earlier revision spoke a third, unimplemented format — "daemon accepts but never responds"). A legacy <code>MVGA</code> (<code>0x4D564741</code>) header exists in the same file for the userspace daemon's own server loop, now at version 2.</p>
+<p><strong>Public-header message types</strong> (<code>mvgal_ipc.h</code>, used by the userspace client wrappers):</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -858,6 +864,7 @@ mvgal_error_t mvgal_ipc_receive(int fd, mvgal_ipc_message_type_t *type_out,
 </tr>
 </tbody>
 </table></div>
+<p><strong>Daemon wire message types</strong> (<code>IpcMessageType</code> in <code>ipc_server.hpp</code>, native protocol) include <code>HELLO</code> = 0, <code>SUBMIT_KERNEL</code> = 32, <code>WORKLOAD_REPORT</code> = 33, <code>GET_POWER_STATUS</code> = 53, <code>GET_FAN_STATUS</code> = 54, <code>SET_FAN_CONTROL</code> = 55, <code>SET_FAN_SPEED</code> = 56, <code>SET_FAN_CURVE</code> = 57, <code>GET_VOLTAGE_OFFSET_STATUS</code> = 58, <code>SET_VOLTAGE_OFFSET</code> = 59, <code>GET_PARKING_STATUS</code> = 64, <code>SET_PCI_RUNTIME_PM</code> = 65; see <code>docs/IPC_PROTOCOL.md</code> in the source tree for the complete table.</p>
 <h2 id="collective-communication-api-mvgal_cclh">Collective Communication API (<code>mvgal_ccl.h</code>)<a class="anchor-link" href="#collective-communication-api-mvgal_cclh" aria-label="Permalink to this section"></a></h2>
 <p>As of v0.7.47 the CCL surface is backed by a real transport: the SHM
 transport attaches every rank to one POSIX shared-memory segment with
@@ -1311,7 +1318,19 @@ MVGAL_STRATEGY_CUSTOM          = 100
 <pre><code class="language-c">MVGAL_API_VULKAN   MVGAL_API_OPENGL   MVGAL_API_OPENCL
 MVGAL_API_CUDA     MVGAL_API_D3D11    MVGAL_API_D3D12
 MVGAL_API_METAL    MVGAL_API_WEBGPU   MVGAL_API_VA_API
+MVGAL_API_SYCL     (1ULL &lt;&lt; 9)
 </code></pre>
+<p>For daemon workload dispatch there is a separate <code>WorkloadApi</code> enum
+(<code>runtime/daemon/execution_backend.hpp</code>) with values <code>NONE</code>, <code>OPENCL</code>,
+<code>VULKAN</code>, <code>CUDA</code>, <code>SYCL</code>, and — since v0.7.48 — <code>AUTO</code> (6). <code>AUTO</code> is not an
+API: the scheduler resolves it per GPU before any submit, picking the
+backend with the best measured throughput that can consume the workload's
+program form (OpenCL C or OpenCL-environment SPIR-V, Vulkan SPIR-V, or CUDA
+PTX), so one element-range workload's chunks can run on different vendor
+APIs. The resolution is recorded per chunk and reported in <code>WORKLOAD_REPORT</code>;
+a workload that resolves to one GPU falls back to plain single dispatch. See
+<code>docs/USER_KERNELS.md</code> ("Cross-API dispatch") and <code>mvgal-exec --api auto</code>
+/ <code>mvgal-run --auto</code> in the source tree.</p>
 <h3 id="mvgal_feature_flags_t"><code>mvgal_feature_flags_t</code><a class="anchor-link" href="#mvgal_feature_flags_t" aria-label="Permalink to this section"></a></h3>
 <pre><code class="language-c">MVGAL_FEATURE_DMA_BUF         MVGAL_FEATURE_CROSS_VENDOR
 MVGAL_FEATURE_UNIFIED_MEMORY  MVGAL_FEATURE_P2P_TRANSFER
@@ -1430,7 +1449,7 @@ use mvgal_memory_safety as memory_safety;
 </div>
   </main>
   <footer>
-    <div>© 2026 MVGAL Project · v0.7.47 · <a href="status.html" style="color: inherit; text-decoration: none;">Project Status</a></div>
+    <div>© 2026 MVGAL Project · v0.7.48 · <a href="status.html" style="color: inherit; text-decoration: none;">Project Status</a></div>
     <div class="footer-links">
       <a href="changelog.html">Changelog</a>
       <a href="troubleshooting.html">Troubleshooting</a>
