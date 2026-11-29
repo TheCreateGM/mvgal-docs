@@ -49,7 +49,7 @@
     </a>
     <a href="changelog.html" class="btn btn-sm">
       <svg class="octicon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 2H14v5.5l-5.8 5.8a1 1 0 0 1-1.4 0L2 8.8a1 1 0 0 1 0-1.4Z"/><circle cx="11" cy="5" r="1"/></svg>
-      <span>v0.7.49</span>
+      <span>v0.7.50</span>
     </a>
   </div>
 </header>
@@ -76,7 +76,7 @@
 
   var searchInput = document.getElementById('docs-search');
   var searchResults = document.getElementById('docs-search-results');
-  var searchPages = [{"href": "quickstart.html", "title": "Quick Start", "description": "Inspect an installed MVGAL build, enumerate GPUs, and check daemon status. Package availability varies by distribution."}, {"href": "install.html", "title": "Installation", "description": "Review package availability or build MVGAL from source. Includes prerequisites and Secure Boot notes."}, {"href": "secure_boot.html", "title": "Secure Boot & MOK Enrollment", "description": "Enroll the MVGAL signing key with MOK for Secure Boot systems: mvgal-enroll-mok, manual enrollment, verification with mokutil, and troubleshooting."}, {"href": "build.html", "title": "Building", "description": "Build MVGAL from source with CMake, Meson or Zig on Fedora and RHEL. Prerequisites, build options, targets and packaging."}, {"href": "architecture.html", "title": "Architecture", "description": "MVGAL system architecture, kernel module, userspace runtime and API layers: kernel HAL, vendor drivers, runtime daemon, execution engine, scheduler, Rust safety crates, API interception and tooling."}, {"href": "codebase.html", "title": "Codebase Map", "description": "Directory-level guide to MVGAL source modules, build entry points and subsystem ownership."}, {"href": "design.html", "title": "Design", "description": "MVGAL design goals, component boundaries, and distinctions between proposed and verified behavior."}, {"href": "api.html", "title": "API Reference", "description": "Public C API reference for MVGAL: initialization, context management, execution control, scheduling strategies, stats, fences and semaphores."}, {"href": "strategies.html", "title": "Scheduling Strategies", "description": "Public MVGAL scheduling strategy identifiers and the current limitations on runtime dispatch."}, {"href": "memory.html", "title": "Memory Management", "description": "MVGAL memory APIs and runtime capability limits for allocation, DMA-BUF, and peer transfers."}, {"href": "hardware.html", "title": "Hardware Compatibility", "description": "Recognized PCI GPU vendors, native driver ownership, and how to inspect runtime capability reports."}, {"href": "steam.html", "title": "Steam / Proton", "description": "Steam and Proton helper components, their environment variables, and capability-dependent behavior."}, {"href": "power.html", "title": "Power Management", "description": "MVGAL power interfaces and capability-dependent vendor controls; unsupported operations are reported explicitly."}, {"href": "troubleshooting.html", "title": "Troubleshooting", "description": "Troubleshoot MVGAL: daemon not starting, Vulkan layer missing, Secure Boot / MOK failures, GPU not detected, kernel module, common fixes and diagnostics."}, {"href": "status.html", "title": "Project Status", "description": "MVGAL source version, release provenance, and verified runtime capability boundaries."}, {"href": "changelog.html", "title": "Changelog", "description": "MVGAL release history and changelog: source release history through v0.7.49, bug fixes, new features, known issues and release notes."}];
+  var searchPages = [{"href": "quickstart.html", "title": "Quick Start", "description": "Inspect an installed MVGAL build, enumerate GPUs, and check daemon status. Package availability varies by distribution."}, {"href": "install.html", "title": "Installation", "description": "Review package availability or build MVGAL from source. Includes prerequisites and Secure Boot notes."}, {"href": "secure_boot.html", "title": "Secure Boot & MOK Enrollment", "description": "Enroll the MVGAL signing key with MOK for Secure Boot systems: mvgal-enroll-mok, manual enrollment, verification with mokutil, and troubleshooting."}, {"href": "build.html", "title": "Building", "description": "Build MVGAL from source with CMake, Meson or Zig on Fedora and RHEL. Prerequisites, build options, targets and packaging."}, {"href": "architecture.html", "title": "Architecture", "description": "MVGAL system architecture, kernel module, userspace runtime and API layers: kernel HAL, vendor drivers, runtime daemon, execution engine, scheduler, Rust safety crates, API interception and tooling."}, {"href": "codebase.html", "title": "Codebase Map", "description": "Directory-level guide to MVGAL source modules, build entry points and subsystem ownership."}, {"href": "design.html", "title": "Design", "description": "MVGAL design goals, component boundaries, and distinctions between proposed and verified behavior."}, {"href": "api.html", "title": "API Reference", "description": "Public C API reference for MVGAL: initialization, context management, execution control, scheduling strategies, stats, fences and semaphores."}, {"href": "strategies.html", "title": "Scheduling Strategies", "description": "Public MVGAL scheduling strategy identifiers and the current limitations on runtime dispatch."}, {"href": "memory.html", "title": "Memory Management", "description": "MVGAL memory APIs and runtime capability limits for allocation, DMA-BUF, and peer transfers."}, {"href": "hardware.html", "title": "Hardware Compatibility", "description": "Recognized PCI GPU vendors, native driver ownership, and how to inspect runtime capability reports."}, {"href": "steam.html", "title": "Steam / Proton", "description": "Steam and Proton helper components, their environment variables, and capability-dependent behavior."}, {"href": "power.html", "title": "Power Management", "description": "MVGAL power interfaces and capability-dependent vendor controls; unsupported operations are reported explicitly."}, {"href": "troubleshooting.html", "title": "Troubleshooting", "description": "Troubleshoot MVGAL: daemon not starting, Vulkan layer missing, Secure Boot / MOK failures, GPU not detected, kernel module, common fixes and diagnostics."}, {"href": "status.html", "title": "Project Status", "description": "MVGAL source version, release provenance, and verified runtime capability boundaries."}, {"href": "changelog.html", "title": "Changelog", "description": "MVGAL release history and changelog: source release history through v0.7.50, bug fixes, new features, known issues and release notes."}];
   function closeSearch() {
     if (!searchInput || !searchResults) return;
     searchResults.hidden = true;
@@ -153,7 +153,7 @@
 <nav class="sidebar">
 <div class="sidebar-brand">
   <div class="sb-title"><svg class="octicon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.8 4.6a1.2 1.2 0 0 1 1.2-1.2h2.7l1.5 1.8h5.6a1.2 1.2 0 0 1 1.2 1.2v5.2a1.2 1.2 0 0 1-1.2 1.2H3a1.2 1.2 0 0 1-1.2-1.2Z"/></svg> Documentation</div>
-  <div class="sb-sub">v0.7.49 · GPL-2.0/3.0 · MIT/Apache-2.0</div>
+  <div class="sb-sub">v0.7.50 · GPL-2.0/3.0 · MIT/Apache-2.0</div>
 </div>
 <div class="sidebar-section-title">Getting Started</div>
 <div class="sidebar-section">
@@ -218,7 +218,7 @@
 
 <div class="page-header">
   <div class="page-header-main">
-    <div class="page-chips"><span class="page-chip"><span class="chip-icon"><svg class="octicon" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 2H14v5.5l-5.8 5.8a1 1 0 0 1-1.4 0L2 8.8a1 1 0 0 1 0-1.4Z"/><circle cx="11" cy="5" r="1"/></svg></span>v0.7.49</span><span class="page-chip"><span class="chip-icon"><svg class="octicon" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8.5 3.2 3.2L13 5"/></svg></span>2026-11-29</span><span class="page-chip"><span class="chip-icon"><svg class="octicon" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.6 3.1A1 1 0 0 1 3.6 2.1H13v10.8H3.6a1 1 0 0 0-1 1Z"/><path d="M2.6 12.9a1 1 0 0 0 1 1H13"/></svg></span>guide</span></div>
+    <div class="page-chips"><span class="page-chip"><span class="chip-icon"><svg class="octicon" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 2H14v5.5l-5.8 5.8a1 1 0 0 1-1.4 0L2 8.8a1 1 0 0 1 0-1.4Z"/><circle cx="11" cy="5" r="1"/></svg></span>v0.7.50</span><span class="page-chip"><span class="chip-icon"><svg class="octicon" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8.5 3.2 3.2L13 5"/></svg></span>2026-11-29</span><span class="page-chip"><span class="chip-icon"><svg class="octicon" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.6 3.1A1 1 0 0 1 3.6 2.1H13v10.8H3.6a1 1 0 0 0-1 1Z"/><path d="M2.6 12.9a1 1 0 0 0 1 1H13"/></svg></span>guide</span></div>
     <div class="page-tags"><a class="tag-pill" href="#"><svg class="octicon" width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 2H14v5.5l-5.8 5.8a1 1 0 0 1-1.4 0L2 8.8a1 1 0 0 1 0-1.4Z"/><circle cx="11" cy="5" r="1"/></svg>build</a><a class="tag-pill" href="#"><svg class="octicon" width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 2H14v5.5l-5.8 5.8a1 1 0 0 1-1.4 0L2 8.8a1 1 0 0 1 0-1.4Z"/><circle cx="11" cy="5" r="1"/></svg>guide</a></div>
   </div>
   <div class="page-header-actions">
@@ -237,7 +237,7 @@
 <div class="doc-body">
 <h1 id="mvgal-build-guide">MVGAL Build Guide<a class="anchor-link" href="#mvgal-build-guide" aria-label="Permalink to this section"></a></h1>
 <blockquote>
-<p>Source metadata is <strong>0.7.49</strong>; the source changelog documents releases through <strong>0.7.49</strong>. This guide reflects the checked-in CMake, Meson, Bazel, Conan, and Cargo manifests. A successful build does not mean all hardware operations are supported.</p>
+<p>Source metadata is <strong>0.7.50</strong>; the source changelog documents releases through <strong>0.7.50</strong>. This guide reflects the checked-in CMake, Meson, Bazel, Conan, and Cargo manifests. A successful build does not mean all hardware operations are supported.</p>
 </blockquote>
 <h2 id="requirements">Requirements<a class="anchor-link" href="#requirements" aria-label="Permalink to this section"></a></h2>
 <p>The top-level CMake configuration requires CMake 3.16+, a C and C++ compiler, pkg-config, libdrm, and pciaccess. Additional components are conditional on dependencies. Install the development packages matching your distribution; inspect CMake output for disabled optional targets.</p>
@@ -471,6 +471,31 @@ they are worth knowing before changing the affected files:</p>
 </table></div>
 <p>The <code>BUILDTIME</code> pin is the non-obvious one. Exporting <code>SOURCE_DATE_EPOCH</code> alone changes nothing on rpm 6.0.2 — rpm only honours it when the opt-in macro <code>use_source_date_epoch_as_buildtime</code> is also defined, which it ships without on purpose. Both <code>scripts/mksrpm.sh</code> and <code>packaging/jenkins/build_rpm.sh</code> set both, which is why the SRPM the Jenkins RPM stage rebuilds is byte-identical to the one built locally.</p>
 <p>The remaining binary-RPM variance is <strong>left in place deliberately</strong>. <code>-Wl,--build-id=sha1</code> combined with <code>-fdebug-prefix-map</code> would fix both axes and was verified to work, but stripping or replacing build-ids degrades debuginfo and debuginfod correlation for a shipped <code>-debuginfo</code> subpackage. See <a href="status.html">Project Status</a> § Reproducibility limits.</p>
+<h3 id="release-tarball-and-sbom-v0750">Release tarball and SBOM (v0.7.50)<a class="anchor-link" href="#release-tarball-and-sbom-v0750" aria-label="Permalink to this section"></a></h3>
+<p><code>scripts/mvgal-dist.sh</code> builds the release source tarball that the
+distribution packages consume:</p>
+<pre><code class="language-bash">scripts/mvgal-dist.sh                 # writes dist/mvgal-&lt;version&gt;.tar.gz{,.sha256}
+scripts/mvgal-dist.sh --update-pkgbuild   # also rewrites packaging/arch/PKGBUILD's source/checksum
+</code></pre>
+<p>The tarball is deterministic (sorted names, fixed ownership and mtime — two
+runs on the same tree hash identically), complete (tracked files <strong>plus</strong>
+untracked non-ignored files, so a tree with uncommitted work still produces a
+tarball that matches itself), and self-checking (the extracted tarball
+configures, builds and passes the stencil test). The version comes from
+<code>include/mvgal/mvgal_version.h</code>.</p>
+<p><code>scripts/mvgal_sbom.py</code> produces the software bill of materials: it audits the
+per-file SPDX identifiers against a per-tree policy and emits CycloneDX 1.5 and
+SPDX 2.3 documents; <code>test_sbom</code> verifies both documents, the sha256 of every
+listed file, that generated files (kbuild's <code>*.mod.c</code>, CMake and cargo output)
+are not audited as sources, and that a header-less hand-written file still
+fails. Packages ship the CycloneDX document at <code>share/mvgal/sbom/mvgal.cdx.json</code>.</p>
+<p>Packaging fixes in the same release: the RPM spec's <code>%setup -n</code> now matches the
+<code>mvgal-&lt;version&gt;</code> directory that GitHub tag archives and the release tarball
+actually produce (previously <code>%prep</code> failed before compiling anything), and the
+Arch <code>PKGBUILD</code>'s <code>package()</code> installs through <code>cmake --install</code> instead of
+paths CMake does not create. The RPM <code>%post</code> also removes a stale
+<code>mvgal_icd.json</code> from <code>/usr/local/share/vulkan/icd.d</code> and <code>/etc/vulkan/icd.d</code> in
+addition to <code>/usr/share/vulkan/icd.d</code>.</p>
 <h3 id="jenkins">Jenkins<a class="anchor-link" href="#jenkins" aria-label="Permalink to this section"></a></h3>
 <p>The <code>mvgal-packages</code> job builds every distributable format — deb, rpm, tar.zst, AppImage and Flatpak — and verifies a <code>SHA256SUMS</code> over the results. It has no webhook and is triggered manually. <code>BUILD_FLATPAK</code> is a boolean parameter and defaults to true; the Flatpak stage needs a ~2 GB SDK cache under <code>$JENKINS_HOME/.flatpak-user</code>, which is why the job preserves that directory between runs.</p>
 <h2 id="ci-and-diagnostics-driver">CI and diagnostics driver<a class="anchor-link" href="#ci-and-diagnostics-driver" aria-label="Permalink to this section"></a></h2>
@@ -482,6 +507,7 @@ they are worth knowing before changing the affected files:</p>
 <li>Bazel module: source <code>MODULE.bazel</code>, <code>BUILD.bazel</code>, <code>.bazelrc</code></li>
 <li>Conan recipe: source <code>conanfile.py</code></li>
 <li>CI driver: source <code>scripts/mvgal_ci.py</code></li>
+<li>Release tarball builder and SBOM audit: source <code>scripts/mvgal-dist.sh</code>, <code>scripts/mvgal_sbom.py</code></li>
 <li>Meson options and targets: source <code>meson_options.txt</code> and <code>meson.build</code></li>
 <li>Rust workspace: source <code>Cargo.toml</code></li>
 <li>Package recipes: source <code>packaging/</code></li>
@@ -494,7 +520,7 @@ they are worth knowing before changing the affected files:</p>
 </section>
 </div>
 <aside class="doc-rail">
-<div class="outline-title">On this page</div><ul class="outline-list"><li class="outline-item outline-l2"><a href="#requirements">Requirements</a></li><li class="outline-item outline-l2"><a href="#cmake-build">CMake build</a></li><li class="outline-item outline-l2"><a href="#bazel-and-conan">Bazel and Conan</a></li><li class="outline-item outline-l2"><a href="#meson-build">Meson build</a></li><li class="outline-item outline-l2"><a href="#rust-crates">Rust crates</a></li><li class="outline-item outline-l2"><a href="#kernel-module">Kernel module</a></li><li class="outline-item outline-l2"><a href="#install">Install</a></li><li class="outline-item outline-l2"><a href="#packaging">Packaging</a></li><li class="outline-item outline-l3"><a href="#source-rpm">Source RPM</a></li><li class="outline-item outline-l3"><a href="#fedora-copr">Fedora COPR</a></li><li class="outline-item outline-l3"><a href="#distribution-matrix">Distribution matrix</a></li><li class="outline-item outline-l3"><a href="#reproducibility">Reproducibility</a></li><li class="outline-item outline-l3"><a href="#jenkins">Jenkins</a></li><li class="outline-item outline-l2"><a href="#ci-and-diagnostics-driver">CI and diagnostics driver</a></li><li class="outline-item outline-l2"><a href="#source-references">Source references</a></li></ul>
+<div class="outline-title">On this page</div><ul class="outline-list"><li class="outline-item outline-l2"><a href="#requirements">Requirements</a></li><li class="outline-item outline-l2"><a href="#cmake-build">CMake build</a></li><li class="outline-item outline-l2"><a href="#bazel-and-conan">Bazel and Conan</a></li><li class="outline-item outline-l2"><a href="#meson-build">Meson build</a></li><li class="outline-item outline-l2"><a href="#rust-crates">Rust crates</a></li><li class="outline-item outline-l2"><a href="#kernel-module">Kernel module</a></li><li class="outline-item outline-l2"><a href="#install">Install</a></li><li class="outline-item outline-l2"><a href="#packaging">Packaging</a></li><li class="outline-item outline-l3"><a href="#source-rpm">Source RPM</a></li><li class="outline-item outline-l3"><a href="#fedora-copr">Fedora COPR</a></li><li class="outline-item outline-l3"><a href="#distribution-matrix">Distribution matrix</a></li><li class="outline-item outline-l3"><a href="#reproducibility">Reproducibility</a></li><li class="outline-item outline-l3"><a href="#release-tarball-and-sbom-v0750">Release tarball and SBOM (v0.7.50)</a></li><li class="outline-item outline-l3"><a href="#jenkins">Jenkins</a></li><li class="outline-item outline-l2"><a href="#ci-and-diagnostics-driver">CI and diagnostics driver</a></li><li class="outline-item outline-l2"><a href="#source-references">Source references</a></li></ul>
 <div class="rail-actions">
   <a class="rail-link" href="https://github.com/TheCreateGM/mvgal-docs/edit/main/BUILD.md" target="_blank" rel="noopener"><svg class="octicon" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m11.1 2.4 2.5 2.5-8 8-3.2.7.7-3.2Z"/><path d="m9.8 3.7 2.5 2.5"/></svg> Edit this page</a>
   <a class="rail-link" href="https://github.com/TheCreateGM/mvgal-docs/blob/main/BUILD.md" target="_blank" rel="noopener"><svg class="octicon" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.4 4.6-3.4 3.4 3.4 3.4M10.6 4.6 14 8l-3.4 3.4M9.2 2.6 6.8 13.4"/></svg> View source</a>
@@ -503,7 +529,7 @@ they are worth knowing before changing the affected files:</p>
 </div>
   </main>
   <footer>
-    <div>© 2026 MVGAL Project · v0.7.49 · <a href="status.html" style="color: inherit; text-decoration: none;">Project Status</a></div>
+    <div>© 2026 MVGAL Project · v0.7.50 · <a href="status.html" style="color: inherit; text-decoration: none;">Project Status</a></div>
     <div class="footer-links">
       <a href="changelog.html">Changelog</a>
       <a href="troubleshooting.html">Troubleshooting</a>

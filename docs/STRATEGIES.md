@@ -1,7 +1,7 @@
 ---
 tags: [mvgal, strategies, reference]
 aliases: [Scheduling Strategies, Strategies]
-mvgal_version: "0.7.49"
+mvgal_version: "0.7.50"
 mvgal_verified: 2026-11-29
 mvgal_role: reference
 mvgal_order: 10
@@ -9,7 +9,7 @@ mvgal_order: 10
 
 # MVGAL Scheduling Strategy Identifiers
 
-> Source metadata is **0.7.49**; the source changelog documents releases through **0.7.49**. These are API/configuration identifiers. A declared strategy does not establish that a supported backend can submit work across GPUs.
+> Source metadata is **0.7.50**; the source changelog documents releases through **0.7.50**. These are API/configuration identifiers. A declared strategy does not establish that a supported backend can submit work across GPUs.
 
 ## Public C identifiers
 
@@ -100,3 +100,5 @@ Separate from the public strategy enum, the daemon's scheduler partitions worklo
 v0.7.48 added **cross-API dispatch** on top of the planner: a workload submitted with `WorkloadApi::AUTO` has each chunk resolved per GPU by the pure, unit-tested `chooseAutoBackend()` to the best-measured-throughput backend that can consume the program form — OpenCL C or OpenCL-environment SPIR-V (`clCreateProgramWithIL`), Vulkan SPIR-V, or CUDA PTX. The resolution is recorded per chunk (`Workload::ChunkInfo.api`, reported in `WORKLOAD_REPORT`); a workload resolving to one GPU falls back to plain single dispatch, and the projected-time auto-fallback applies to AUTO with per-target measured samples. Backends never see `AUTO` — a request reaching one unresolved is rejected. Clients: `mvgal-exec --api auto --partition` and `mvgal-run --auto` with combinable `--kernel`/`--spirv`/`--ptx` forms. Measured on the three-vendor bench (`docs/hardware_logs/2026-11-22/auto_dispatch.log`): chunks resolved to OpenCL (NVIDIA), Vulkan (Intel) and OpenCL (AMD), pooled result matching the single-GPU reference exactly.
 
 v0.7.49 added the **device-side reduction** contract on top of dispatch: a workload submitted as `AUTO_REDUCE_SUM` runs a two-phase tree reduction natively on OpenCL (`opencl_reduce_kernel`), Vulkan (`vulkan_reduce_compute`, GLSL compiled to SPIR-V with 12-byte push constants — its earlier all-zero result traced to a missing inter-dispatch barrier) and CUDA (`cuda_reduce_kernel`, hand-written PTX). Each backend validates the CPU-side total per chunk (`reduce_dispatch` ctest, `docs/hardware_logs/2026-11-28/reduce.log`). The same release's `mvgal-microbench` tool and `microbench_matrix` ctest measure/gate the cross-GPU transfer paths the planner's results depend on.
+
+v0.7.50 added the **stencil contract**: `WorkloadOp::AUTO_STENCIL_1D` is a semantic contract for `api=AUTO`, mapped per GPU to `OPENCL_STENCIL_KERNEL`, `VULKAN_STENCIL_COMPUTE` or `CUDA_STENCIL_KERNEL` by `concreteOpForApi()` in `execution_backend.hpp`. Unlike the element-wise and reduce contracts, a stencil chunk needs halo values from its neighbours each step, so the scheduler's `StencilRunExecution` (`runtime/daemon/scheduler.cpp`) drives a multi-step loop — resolve ghosts from the neighbour chunk (or the boundary rule), run the step, repeat — rather than a single submission, and verifies the result against `mvgal_stencil_reference_run`. The underlying orchestration is the public `include/mvgal/mvgal_stencil.h` primitive (radius ≤ 8, ZERO/CLAMP/WRAP), which counts halo traffic in `mvgal_stencil_stats_t`; the companion `mvgal_scan.h` prefix-scan primitive is a userspace library API (`test_prefix_scan`) rather than a daemon workload op. Client: `mvgal-exec --op stencil --iterations N --coeff A,B,C --boundary zero|clamp|wrap` (`test_stencil_dispatch` ctest; measured max absolute error 0 on the three-GPU bench).

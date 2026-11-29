@@ -1,7 +1,7 @@
 ---
 tags: [mvgal, docs, index]
 aliases: [Home, Index]
-mvgal_version: "0.7.49"
+mvgal_version: "0.7.50"
 mvgal_verified: 2026-11-29
 mvgal_role: index
 ---
@@ -10,7 +10,7 @@ mvgal_role: index
 
 Documentation for **MVGAL**, an experimental Linux project for multi-vendor GPU discovery, capability reporting, workload coordination and API-specific integrations.
 
-> These pages describe source version **0.7.49**. The project is not a universal transparent multi-GPU driver. Device ownership stays with native vendor drivers, and actual operation support depends on build options and runtime capability probes.
+> These pages describe source version **0.7.50**. The project is not a universal transparent multi-GPU driver. Device ownership stays with native vendor drivers, and actual operation support depends on build options and runtime capability probes.
 
 ## Read the documentation
 
@@ -32,8 +32,9 @@ The source repository is organized around a Linux kernel module (`kernel/`), pub
 - Synthetic GPU topologies are a userspace test fixture; they do not create hardware or establish physical multi-vendor validation.
 - The source changelog's 0.7.24 known-issues note records that the PCI enumeration use-after-free fix is source-verified only and still needs a clean-boot check on the host where it was found; the 2026-10-25 bench run does not substitute for that check on the affected machine.
 
-## Recent source changes (through v0.7.49)
+## Recent source changes (through v0.7.50)
 
+- **Stencil and prefix-scan primitives, real frame pacing (v0.7.50)** — the cross-GPU **stencil** aggregation primitive lands halo exchange as a first-class contract (`mvgal_stencil.h`/`.c`, radius ≤ 8, ZERO/CLAMP/WRAP boundaries, multi-iteration Jacobi stepping, per-run halo statistics; `AUTO_STENCIL_1D` plus OpenCL/Vulkan SPIR-V/CUDA PTX backends, `mvgal-exec --op stencil`), and the **prefix-scan** primitive adds the standard three-phase distributed scan (`mvgal_scan.h`/`.c`). The Vulkan layer now intercepts `vkQueuePresentKHR`, so `MVGAL_FRAME_PACING=1` holds presents on a refresh-aligned slot for the first time (`MVGAL_REFRESH_HZ` → DRM mode → 60 Hz); the frame pacer is a shared static library with a synchronous `mvgal_fp_acquire_slot()` API. `mvgal restore-power-limits` restores driver-default power caps; `mvgal-caps` indexes devices by DRM card number; `scripts/mvgal_sbom.py` emits CycloneDX/SPDX SBOMs and `scripts/mvgal-dist.sh` builds the deterministic release tarball. Notable fixes: Go `go.mod` restored, RPM/PKGBUILD source-archive builds repaired, a 10 ms IPC read throttle removed, GPU enumeration sorted by DRM card, Vulkan layer manifest `library_path` templated, power-curve caps clamped to driver range with restore-on-disable, and stale `mvgal_icd.json` cleanup extended to all loader-scanned dirs.
 - **Verification, bindings and consumer packaging (v0.7.49)** — `mvgal-microbench` measures real cross-GPU bandwidth/latency/fence sync (and exposed a DMA-BUF copy corruption, now fixed); `mvgal-caps` reports display ownership; ctest `proton_smoke` validates a Win32 Vulkan app under Proton Experimental and `cuda_compute_smoke` verifies the CUDA wrapper; Ruby/Java bindings were ported to the JSON protocol and Node.js got a pure-JS client (`bindings_smoke`: 6 pass / 8 skip); `find_package(MVGAL)`, Conan 2 and Bazel bzlmod consumers work; `MVGAL_THERMAL_AWARE`/`MVGAL_POWER_AWARE`/`MVGAL_REPLICATE_THRESHOLD` genuinely override config; `mvgal_coherency_*` and the `mvgal_power_curve_*`/`mvgal_psu_*` library functions are now implemented; the kernel `GET_CAPS` ioctl publishes `p2p_matrix`; and the 32-bit build is verified.
 - **Power control surfaces, PSU budget, JSON IPC and cross-API dispatch (v0.7.48)** — the daemon gained hardware-verified fan control (`pwm1`/`pwm1_enable`, opt-in ownership, per-GPU hysteresis curves), amdgpu voltage-offset control (`pp_od_clk_voltage`, read-verify), and PCI runtime-PM parking reported from the kernel's `power_state`; a system-wide PSU power-budget manager allocates `capacity × (100 − margin) − reserve` across GPUs with slew-limited, read-back-verified caps. The daemon now speaks a JSON control protocol (`'MVGJ'`, 17 methods) alongside the native `'MVGL'` binary protocol — the supported path for language bindings, with Go/Rust/Python bindings verified on the live three-vendor daemon. Cross-API dispatch (`api=AUTO`) resolves each workload chunk to the best-measured backend per GPU (OpenCL C/SPIR-V, Vulkan SPIR-V, CUDA PTX). A kernel NULL dereference that killed the daemon on any memory-allocation request was fixed (uninitialised memory manager → `kmem_cache_alloc` on a NULL cache), the library's DMA-BUF P2P label now requires a measured PASS, and WoW64 fs-redir / DLL-shim compat plumbing landed.
 - **Pooled user kernels, hotplug and capability reporting (v0.7.47)** — the daemon executes client-supplied OpenCL C / SPIR-V / PTX kernels pooled across GPUs with measured-throughput partition weights and element-wise `--verify`, driven by the new `mvgal-run` tool; `DeviceRegistry` detects GPU hotplug/loss and rebalances live (and no longer double-registers identical cards); cross-GPU DMA-BUF transfers consult a measured per-pair table; the CCL transport is a real POSIX-SHM implementation; and `mvgal-caps` reports per-device Vulkan/OpenCL/CUDA/VA-API reachability with provenance. First measured pooled-vs-single speedup on record: 1.14x–1.49x (OpenCL backend, three-vendor bench).

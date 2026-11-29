@@ -2,7 +2,7 @@
 tags: [mvgal, moc, index]
 aliases: [MOC, Documentation Index, Home]
 cssclasses: [moc]
-mvgal_version: "0.7.49"
+mvgal_version: "0.7.50"
 mvgal_verified: 2026-11-29
 mvgal_role: index
 ---
@@ -11,7 +11,7 @@ mvgal_role: index
 
 > [!info] Source version
 > **MVGAL** — Multi-Vendor GPU Aggregation Layer for Linux.
-> Source version **0.7.49**; the source changelog documents releases through **0.7.49**.
+> Source version **0.7.50**; the source changelog documents releases through **0.7.50**.
 > Core architecture and status pages were reconciled against the source tree on **2026-11-29**.
 
 Cross-vendor GPU discovery and integration components for Linux; operational support is capability-dependent.
@@ -23,7 +23,7 @@ Cross-vendor GPU discovery and integration components for Linux; operational sup
 | [[docs/QUICKSTART\|Quick Start]] | Get MVGAL running in 5 minutes |
 | [[docs/INSTALL\|Installation]] | Full installation guide (COPR, Secure Boot, config) |
 | [[docs/SECURE_BOOT\|Secure Boot & MOK]] | MOK enrollment for Secure Boot systems |
-| [[docs/CHANGELOG\|Changelog]] | Release history through v0.7.49 |
+| [[docs/CHANGELOG\|Changelog]] | Release history through v0.7.50 |
 | [[docs/STATUS\|Project Status]] | What is verified, and what is not |
 
 ## 📖 Reference
@@ -33,7 +33,7 @@ Cross-vendor GPU discovery and integration components for Linux; operational sup
 | [[docs/ARCHITECTURE\|Architecture]] | System architecture overview |
 | [[docs/CODEBASE\|Codebase Map]] | Directory map and subsystem ownership |
 | [[docs/DESIGN\|Design Document]] | Design decisions, and which ones shipped |
-| [[docs/API\|API Reference]] | Public C API reference (31 headers) |
+| [[docs/API\|API Reference]] | Public C API reference (33 headers) |
 | [[docs/MEMORY\|Memory Management]] | Transfer paths, allocation, and what is not implemented |
 | [[docs/STRATEGIES\|Scheduling Strategies]] | The 13 public strategy identifiers |
 | [[docs/POWER_MANAGEMENT\|Power Management]] | Power, DVFS, thermal |
@@ -41,6 +41,19 @@ Cross-vendor GPU discovery and integration components for Linux; operational sup
 | [[docs/BUILD\|Build Guide]] | Build from source (CMake, Meson, Cargo, DKMS) |
 | [[docs/TROUBLESHOOTING\|Troubleshooting]] | Common issues and fixes |
 | [[docs/STEAM_INTEGRATION\|Steam/Proton]] | Steam integration, and what is dormant |
+
+## 🔍 What's New in 0.7.50
+
+> [!tip]
+> The summary below follows the source changelog. For full details see [[docs/CHANGELOG|Changelog]].
+
+**v0.7.50 closes the data-parallel gap and puts frame pacing on the real presentation path.** The **stencil** primitive (`mvgal_stencil.h`/`.c`) implements 1-D stencils of radius ≤ 8 with ZERO/CLAMP/WRAP boundaries and explicit halo exchange — the first primitive whose chunk boundaries need values produced on a neighbouring GPU. Every backend honours the same contract (`AUTO_STENCIL_1D`, `OPENCL_STENCIL_KERNEL`, `VULKAN_STENCIL_COMPUTE`, `CUDA_STENCIL_KERNEL`) with ghost cells resident on-device between steps; `mvgal-exec --op stencil --iterations N --coeff A,B,C --boundary …` is the client, and `test_stencil`/`test_stencil_dispatch` verified max absolute error 0 on the three-GPU host. The **prefix-scan** primitive (`mvgal_scan.h`/`.c`) adds the standard three-phase distributed scan with inclusive/exclusive modes (`test_prefix_scan`, 1238 assertions).
+
+**Frame pacing is live.** The Vulkan layer now intercepts `vkQueuePresentKHR`: with `MVGAL_FRAME_PACING=1` each present is held on a refresh-aligned slot before forwarding — refresh from `MVGAL_REFRESH_HZ`, else the connected DRM mode (libdrm), else 60 Hz. The pacer gained the synchronous `mvgal_fp_acquire_slot()` API, its async-path collapsed-deadline bug was fixed, and it is now a static library shared by daemon and layer (`test_frame_pacer`, `test_vulkan_present_pacing`).
+
+**New operations and tooling:** `mvgal restore-power-limits` (IPC 66) restores driver-default power caps; `mvgal-caps` indexes devices by DRM card number; `scripts/mvgal_sbom.py` audits per-file SPDX headers and emits CycloneDX 1.5/SPDX 2.3 SBOMs shipped at `share/mvgal/sbom/mvgal.cdx.json`; `scripts/mvgal-dist.sh` builds the deterministic, self-checking release tarball; `bindings_protocol_conformance` statically guards the JSON-protocol ABI the bindings hard-code.
+
+**Fixes:** Go `go.mod` restored (`.gitignore`'s `*.mod` kbuild rule had swallowed it); RPM spec/Arch PKGBUILD now build from source archives (`%setup` name fixed, `package()` via `cmake --install`); the daemon's 10 ms-per-empty-read IPC throttle is gone (~110 ms → ~7 ms per stencil step); GPU enumeration is sorted by DRM card so `list-gpus` indices match the daemon; the layer manifest's `library_path` is templated so tests exercise the build under test; power-curve caps clamp to the driver-published range and disabling capping restores defaults; `%post` removes stale `mvgal_icd.json` from every loader-scanned directory.
 
 ## 🔍 What's New in 0.7.49
 
@@ -287,14 +300,14 @@ boundaries.
 
 ## ⚠️ Read Before Relying on a Feature
 
-The following implementation limits were checked against the 0.7.49 source
+The following implementation limits were checked against the 0.7.50 source
 tree on **2026-11-29**. Build presence and API declarations do not prove device
 execution support.
 
 | Area | Current boundary | Page |
 |------|------------------|------|
 | Vendor GPU submission and VRAM allocation | Native drivers own those paths; current vendor adapters report unsupported operations | [[docs/MEMORY\|Memory]] |
-| Frame pacing | Frame-pacer code exists, but presence of the helper does not establish an active presentation hook | [[docs/STEAM_INTEGRATION\|Steam]] |
+| Frame pacing | Since v0.7.50 the Vulkan layer intercepts `vkQueuePresentKHR` and paces presents when `MVGAL_FRAME_PACING=1`; it is a software refresh-aligned interval, not a hardware vblank wait | [[docs/STEAM_INTEGRATION\|Steam]] |
 | Compatibility bridges | `compat/steam/` and the other bridge dirs still have no `CMakeLists.txt`; since v0.7.48 `compat/wow64/` (fs-redir service) and `compat/windows/` (DLL shim) build only under `MVGAL_ENABLE_FULL_STACK` and are not connected to Wine/Proton | [[docs/STEAM_INTEGRATION\|Steam]] |
 
 ## 🗂️ All Notes

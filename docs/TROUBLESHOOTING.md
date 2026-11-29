@@ -1,7 +1,7 @@
 ---
 tags: [mvgal, troubleshooting, guide]
 aliases: [Troubleshooting, FAQ]
-mvgal_version: "0.7.49"
+mvgal_version: "0.7.50"
 mvgal_verified: 2026-11-29
 mvgal_role: guide
 mvgal_order: 4
@@ -9,7 +9,7 @@ mvgal_order: 4
 
 # MVGAL Troubleshooting Guide
 
-> Source metadata is **0.7.49**; the source changelog documents releases through **0.7.49**. Unsupported kernel submission and VRAM allocation paths return `-EOPNOTSUPP`. Diagnose the installed build and the specific capability in question.
+> Source metadata is **0.7.50**; the source changelog documents releases through **0.7.50**. Unsupported kernel submission and VRAM allocation paths return `-EOPNOTSUPP`. Diagnose the installed build and the specific capability in question.
 
 ## Start with supported diagnostics
 
@@ -312,6 +312,27 @@ both loops now require exactly `size` bytes transferred or fall back to the
 staged CPU copy, gated by the `microbench_matrix` ctest whose integrity hash
 exposed the bug. If a pre-0.7.49 build produced corrupt pooled results,
 upgrade rather than re-running — the failure was silent.
+
+## GPU order differs between tools, or `list-gpus` indices mismatch the daemon
+
+Fixed in v0.7.50: GPU enumeration followed `readdir()` order, which is not
+stable across boots, so `mvgal list-gpus` could print indices that did not
+match the daemon's registry order. Enumeration is now sorted by DRM card
+number in the library and the daemon, `list-gpus` prints the PCI address next
+to every GPU, and `mvgal-caps` indexes devices by the same DRM card number.
+If a pre-0.7.50 build shows inconsistent indices, upgrade rather than
+reordering configuration by hand.
+
+## Power cap reported but GPU stays at its old limit
+
+Fixed in v0.7.50: a power-curve cap below the driver's published minimum
+(e.g. 30 W × 30% = 9 W against a 20 W floor) was silently rejected, leaving
+the GPU unconstrained while the configuration claimed it was capped. Requests
+are now clamped into the driver-reported range, and `mvgal power-status
+--json` reports `curve_requested_mw`/`curve_applied_mw`/`curve_clamped`/
+`curve_unsupported` per GPU so an unconstrained GPU is not reported as
+capped. If a cap outlived the daemon that set it, `mvgal
+restore-power-limits` returns the driver's default on every GPU.
 
 ## Operation reports unsupported
 

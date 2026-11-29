@@ -1,7 +1,7 @@
 ---
 tags: [mvgal, hardware, compatibility, reference]
 aliases: [Hardware Compatibility, Hardware]
-mvgal_version: "0.7.49"
+mvgal_version: "0.7.50"
 mvgal_verified: 2026-11-29
 mvgal_role: reference
 mvgal_order: 12
@@ -9,7 +9,7 @@ mvgal_order: 12
 
 # MVGAL Hardware Compatibility
 
-> Source metadata is **0.7.49**; the source changelog documents releases through **0.7.49**. This page describes discovery and probed interfaces, not certification of GPU workload execution.
+> Source metadata is **0.7.50**; the source changelog documents releases through **0.7.50**. This page describes discovery and probed interfaces, not certification of GPU workload execution.
 
 ## GPU discovery
 
@@ -85,3 +85,5 @@ The source tree's `docs/AUDIT_2026-11-22.md` and `docs/TEST_REPORT.md` plus `doc
 - **Kernel allocation NULL dereference fixed**: `memory_alloc_e2e` drives both IPC protocols and requires the daemon to still be answering — previously any allocation request killed it.
 
 The source tree's `docs/BENCHMARKS.md` records the first real microbenchmark run (`mvgal-microbench`, 2026-11-28, kernel 7.3.6-300.fc45, NVIDIA driver 620.73.04, same three-GPU host): 6 ordered GPU-pair transfers measured PASS with integrity hashes — `cpu-staged` 10.6–12.6 GiB/s, `dmabuf-pair` 4.4–5.3 GiB/s on the two measured-PASS AMD-exporter pairs, 64 B round-trip latency 3.9–8.6 µs, and a 61 ns mean userspace fence round trip. The bench also exposed and now gates a DMA-BUF GPU→GPU copy corruption fix (short splice transfers reporting success). These are **library-path** numbers, not titled-game results; `microbench_matrix` gates integrity only, never throughput.
+
+The source changelog's 0.7.50 entry records the first measured **stencil** runs on the same three-vendor host (`test_stencil_dispatch`, 2026-11-29): 1M elements over 20 steps partitioned across AMD RX 6400, NVIDIA RTX 3050 and Intel Arc A380 verifies against the CPU reference with max absolute error 0 and 120 halo values exchanged; 8M elements over 50 steps likewise. The prefix-scan primitive (`test_prefix_scan`, 1238 assertions) is exact-integer checked but is a userspace library path, not a daemon dispatch. Frame pacing (`test_frame_pacer`, `test_vulkan_present_pacing`) is verified with a real headless swapchain through the layer on this host.

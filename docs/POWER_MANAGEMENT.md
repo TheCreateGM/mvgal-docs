@@ -1,7 +1,7 @@
 ---
 tags: [mvgal, power, reference]
 aliases: [Power Management, Power]
-mvgal_version: "0.7.49"
+mvgal_version: "0.7.50"
 mvgal_verified: 2026-11-29
 mvgal_role: reference
 mvgal_order: 11
@@ -9,11 +9,11 @@ mvgal_order: 11
 
 # MVGAL Power Management
 
-> Source metadata is **0.7.49**; the source changelog documents releases through **0.7.49**. Power operations are vendor- and capability-dependent. Do not assume that a compiled adapter can control clocks, power limits, fans, or idle states. Every control surface added in 0.7.48 reports the outcome the hardware gave — see "Control outcomes" below.
+> Source metadata is **0.7.50**; the source changelog documents releases through **0.7.50**. Power operations are vendor- and capability-dependent. Do not assume that a compiled adapter can control clocks, power limits, fans, or idle states. Every control surface added in 0.7.48 reports the outcome the hardware gave — see "Control outcomes" below.
 
 ## What the source provides
 
-Power management exists at three layers. As of 0.7.49 the daemon control loops — including fan control, voltage offsets, PCI runtime-PM parking and the PSU power-budget controller — are wired to runtime, CLI, IPC and config; kernel DVFS/thermal periodic work remains armed but not queued:
+Power management exists at three layers. As of 0.7.50 the daemon control loops — including fan control, voltage offsets, PCI runtime-PM parking and the PSU power-budget controller — are wired to runtime, CLI, IPC and config; kernel DVFS/thermal periodic work remains armed but not queued:
 
 1. **Kernel module** (`kernel/mvgal_power.c`, `kernel/mvgal_power.h`): per-GPU DVFS policy structures and a frequency-limit control function, thermal state tracking with a continuous throttle calculation, a power budget registry with PSU headroom configuration, and the idle gate. Initialized per GPU from `mvgal_device.c` (dvfs init, thermal init, budget register) and at module load from `mvgal_core.c`; `mvgal_init()` now also initialises the memory manager, scheduler and synchronisation primitives (0.7.48 NULL-dereference fix).
 2. **Runtime daemon** (`runtime/daemon/power_manager.cpp`): a four-state idle machine (ACTIVE → SUSTAINED → IDLE → PARK), five-tier thermal classification, fan-curve interpolation and manual fan control, power-curve → clock-ceiling computation, PSU headroom tracking **and** the system-wide PSU power-budget allocator, voltage-offset control, and PCI runtime-PM parking. Runs in the daemon main loop (`daemon.cpp` calls `processEvents()` each iteration).
@@ -21,7 +21,7 @@ Power management exists at three layers. As of 0.7.49 the daemon control loops �
 
 ### Wiring status (read this first)
 
-Honest state of each control path as of 0.7.49:
+Honest state of each control path as of 0.7.50:
 
 | Path | Status |
 |------|--------|
@@ -63,6 +63,7 @@ In 0.7.12 the changelog notes that DPM capability is no longer inferred from ven
 - Shipped `config/mvgal.conf` `[power] power_curve=`: five points, `0:30, 25:50, 50:70, 75:90, 100:100`.
 - Named profiles: `[power] power_curve_profile = silent | balanced | performance | custom` (commented out in the shipped file). `daemon.cpp` `profileToPowerCurve()` maps a name to a preset point list — `silent`: 0:15, 25:25, 50:40, 75:55, 100:70; `balanced`: 0:30, 25:50, 50:70, 75:90, 100:100; `performance`: 0:50, 25:75, 50:90, 75:100, 100:100; `custom`: no preset, the explicit `power_curve` list applies. An explicit `power_curve` list wins over a profile; an unknown name warns and changes nothing. The curve only has an effect when power capping is enabled (`enable_power_capping = true` with `power_limit_watts > 0`) or PSU headroom tracking is active — see `PowerManager::applyPowerCurves()`.
 - The public header defines an eight-value profile enum (`PERFORMANCE`, `BALANCED`, `POWERSAVER`, `AUTO`, `CUSTOM`, `ADAPTIVE`, `RENDERING`, `GAMING`). There is no `turbo` profile and no fixed "%TDP per profile" table — profile behavior is curve-driven.
+- Since v0.7.50 a requested cap below the driver's published minimum is **clamped** into the `power1_cap_min`/`power1_cap_max` (DRM) or NVML constraint range instead of being silently rejected — previously a 9 W request against a 20 W floor left the GPU at 70 W while config claimed it was capped. Disabling capping (`enable_power_capping = false` / `set-power-limit 0`) now also restores the driver default, not only the PSU-budget controller's path.
 - PSU capacity is a **user-provided** value (`psu_capacity_watts`, default 0 = unknown). MVGAL does not discover PSU capacity from hardware.
 
 ## Inspect power and device status
@@ -98,6 +99,7 @@ mvgal-status --once
 | `mvgal park [gpu]` / `mvgal unpark [gpu]` | One-shot park/unpark via `<pci>/power/control`; `unpark` is never gated |
 | `mvgal park-status [--json]` | Reports per-GPU parking state; `parked` requires kernel `power_state` = D3hot/D3cold; `parked_measured` is a separate field from the requested transition |
 | `mvgal set-pci-runtime-pm <on\|off>` | Grants/withdraws standing permission for autonomous parking on the idle machine's PARK transition |
+| `mvgal restore-power-limits` | Puts the driver's default power limit back on every GPU (IPC `RESTORE_POWER_LIMITS` = 66, v0.7.50) — needed because a cap outlives the daemon that wrote it |
 
 The config-writing commands go through `pkexec /usr/lib/mvgal/mvgal-pkexec-helper.sh` — the helper's generic `set-config` action is restricted to keys `applyPowerConfig()` actually parses, and `set_config_value` rejects shell metacharacters — then signal the daemon to reload. The status commands (`power-status`, `fan-status`, `voltage-status`, `park-status`) are read-only and unprivileged. Writes the hardware refuses are reported honestly by the daemon (see "Control outcomes" above). The ctest `power_profile` covers profile parsing, explicit-curve precedence, `custom`, and bogus-name handling.
 
@@ -193,7 +195,8 @@ MVGAL implements a real total-wattage ceiling across all GPUs. The usable budget
 - **Hardware probing.** Each GPU's range comes from NVML `nvmlDeviceGetPowerManagementLimitConstraints`/`...DefaultLimit` (milliwatts), hwmon `power1_cap_min`/`max`/`default` (microwatts), or Intel-style `power1_max` treated as a fixed cap. A GPU whose range cannot be probed is not fabricated into the plan — its measured draw is reserved as unmanaged load.
 - **Allocation.** Every participating GPU first receives its hardware minimum; remaining budget is distributed by weighted water-filling (weight = the GPU's own max cap). A `THROTTLING`/`CRITICAL` GPU asks only for its minimum, releasing share to the pool. If the sum of hardware minima exceeds the budget the plan is marked **infeasible** and minima are returned — MVGAL does not write below a limit the GPU says it cannot accept.
 - **Enforcement and honesty.** Caps are written through NVML/hwmon and read back; a silently clamped or permission-denied write is reported as not applied. Reductions are immediate; increases are slew-limited. The DVFS clock-ceiling fallback is used only when no hardware cap write succeeded, and the status still says `cap_applied=false`. Disabling enforcement or stopping the daemon restores probed default limits.
-- **Observing.** `mvgal power-status [--json]` (schema `mvgal-power`), IPC `GET_POWER_STATUS` (53), and D-Bus `GetStatistics` keys distinguish **demand**, **allocated** and **applied** per GPU.
+- **Observing.** `mvgal power-status [--json]` (schema `mvgal-power`), IPC `GET_POWER_STATUS` (53), and D-Bus `GetStatistics` keys distinguish **demand**, **allocated** and **applied** per GPU. Since v0.7.50 the JSON status also reports `curve_requested_mw`, `curve_applied_mw`, `curve_clamped` and `curve_unsupported` per GPU, so a capped GPU the driver refuses to constrain is reported as unconstrained rather than as capped.
+- **Restore.** `mvgal restore-power-limits` (v0.7.50, IPC 66) puts the driver's default power limit back on every GPU — a cap written by the daemon or PSU-budget controller outlives the process that set it, so this is the explicit way to hand control back without a daemon restart.
 - Tests: `test_psu_budget`, `test_power_budget_runtime`.
 
 ## Limitations

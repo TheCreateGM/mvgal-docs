@@ -1,6 +1,6 @@
 # MVGAL Package Artifacts
 
-This directory contains package files named for MVGAL **0.7.49**, produced by the `mvgal-packages` Jenkins job. Package file presence does not establish remote publication or hardware validation. No `SHA256SUMS` or `BUILD-INFO.txt` manifest is present in this checkout — verify package metadata and signatures before installing.
+This directory contains package files named for MVGAL **0.7.49**, produced by the `mvgal-packages` Jenkins job. The documented source version is **0.7.50**, so these artifacts predate the 0.7.50 release (stencil/scan primitives, `vkQueuePresentKHR` frame pacing, `restore-power-limits`, SBOM tooling and the 0.7.50 fixes are not in them). Package file presence does not establish remote publication or hardware validation. No `SHA256SUMS` or `BUILD-INFO.txt` manifest is present in this checkout — verify package metadata and signatures before installing.
 
 ## Files present
 

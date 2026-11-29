@@ -1,7 +1,7 @@
 ---
 tags: [mvgal, memory, reference]
 aliases: [Memory Management, Memory]
-mvgal_version: "0.7.49"
+mvgal_version: "0.7.50"
 mvgal_verified: 2026-11-29
 mvgal_role: reference
 mvgal_order: 9
@@ -9,9 +9,9 @@ mvgal_order: 9
 
 # MVGAL Memory Management
 
-> **Implementation status:** Source metadata is 0.7.49. The source changelog documents through 0.7.49. Treat design/API descriptions as available only where the relevant code path and runtime capability are verified; unsupported kernel submission and VRAM allocation return `-EOPNOTSUPP`.
+> **Implementation status:** Source metadata is 0.7.50. The source changelog documents through 0.7.50. Treat design/API descriptions as available only where the relevant code path and runtime capability are verified; unsupported kernel submission and VRAM allocation return `-EOPNOTSUPP`.
 
-**Source version:** 0.7.49 | **Updated:** November 2026
+**Source version:** 0.7.50 | **Updated:** November 2026
 
 ---
 

@@ -1,7 +1,7 @@
 ---
 tags: [mvgal, steam, proton, guide]
 aliases: [Steam Integration, Steam, Proton]
-mvgal_version: "0.7.49"
+mvgal_version: "0.7.50"
 mvgal_verified: 2026-11-29
 mvgal_role: guide
 mvgal_order: 15
@@ -12,10 +12,10 @@ mvgal_order: 15
 > [!warning] Read this before the sections below
 > Two facts about the current tree govern almost everything on this page:
 >
-> 1. **The Vulkan interception layer is real and installed. The frame pacer is not connected to anything.** `mvgal_fp_create()` is called once at daemon start and a metrics callback is attached, but **no code in the tree ever calls `mvgal_fp_submit_frame()`**. The pacer maintains statistics; it does not pace any frames.
+> 1. **The Vulkan interception layer is real and installed, and since v0.7.50 the frame pacer is on the presentation path.** The layer intercepts `vkQueuePresentKHR` and, with `MVGAL_FRAME_PACING=1`, holds each present on a refresh-aligned slot before forwarding it to the driver (`mvgal_fp_acquire_slot()`; refresh from `MVGAL_REFRESH_HZ`, else the connected DRM output's mode via libdrm, else 60 Hz). This is still a software interval wait, not a hardware vblank — see [§4](#4-frame-pacer). The daemon's own pacer instance is created at startup but its asynchronous `mvgal_fp_submit_frame()` queue path still has no production caller.
 > 2. **`compat/steam/` is not built; `compat/wow64/` and `compat/windows/` are (under `MVGAL_ENABLE_FULL_STACK`).** Since v0.7.49 `compat/CMakeLists.txt` exists but adds only the `wow64` and `windows` subdirectories — `compat/steam/`, `compat/ntsync/`, `compat/ldpreload/`, `compat/vulkan_layer/`, `compat/dxvk_bridge/` and `compat/vkd3d_bridge/` remain unbuilt source. The v0.7.48 wow64/windows builds are unchanged: `libmvgal_wow64_fs_redir.so` (a WoW64 filesystem-redirection path-mapping service with the `mvgal-wow64-redir` tool — explicitly **not** connected to Wine/Proton) and `libmvgal_dll_shim.so` (a DLL hotfix name→handler registry — plumbing only, no export set or Wine loader integration). The Proton plugin and the WoW64 thunk layer remain dormant source. Separately, the v0.7.49 ctest `proton_smoke` builds a Win32 Vulkan compute app (MinGW, 64- and 32-bit) and runs it under Proton Experimental — layer interception, CPU-verified dispatch, NTSYNC coexistence and the WoW64 path all pass on the three-vendor bench.
 
-**Source version:** 0.7.49
+**Source version:** 0.7.50
 **Date:** November 2026
 
 ---
@@ -47,7 +47,7 @@ MVGAL's Steam and Proton integration consists of four pieces. Their status diffe
 | **Vulkan implicit layer** | `src/userspace/intercept/vulkan/`, installed as `/usr/share/vulkan/implicit_layer.d/VK_LAYER_MVGAL.json` | **Working.** Intercepts 38 Vulkan entry points. |
 | **Steam launch-option writer** | `tools/mvgal-steam-setup.c`, installed as `/usr/bin/mvgal-steam-setup` | **Working.** Edits Steam's `appinfo.vdf` `LaunchOptions`. |
 | **Per-game profiles** | `runtime/daemon/steam_profile_loader.cpp`, reads `/etc/mvgal/steam_profiles/*.conf` | **Working.** Loaded by the daemon. |
-| **Frame pacer** | `steam/mvgal_frame_pacer.c` | **Built but inert** — see [§4](#4-frame-pacer). |
+| **Frame pacer** | `steam/mvgal_frame_pacer.c` (static lib `mvgal_frame_pacer`) | **Live in the Vulkan layer since v0.7.50** — paces `vkQueuePresentKHR` when `MVGAL_FRAME_PACING=1`; see [§4](#4-frame-pacer). |
 | **Proton plugin** | `compat/steam/mvgal_proton.cpp` | **Not built** (`compat/CMakeLists.txt` exists since v0.7.49 but does not add `compat/steam/`). |
 | **WoW64 thunk layer** | `compat/wow64/wow64_thunk.c` | **Not built.** A different file, `src/userspace/win32/wow64_thunk.c`, *is* built. |
 | **Steam compatibility tool** | `steam/toolmanifest.vdf`, `steam/compatibilitytool.vdf` | **Not installed by any package.** |
@@ -115,7 +115,7 @@ The tool manifest is KeyValues, not JSON:
 ```
 
 > [!warning] Two problems with the shipped VDFs
-> - The tool ID and display name still say **0.2.2**, and the source release is 0.7.49.
+> - The tool ID and display name still say **0.2.2**, and the source release is 0.7.50.
 > - `MVGAL_NTSYNC_ENABLE` is set here but **no code reads it**. The NTSYNC userspace library in `compat/ntsync/ntsync.c` does not consult any environment variable; it opens `/dev/mvgal_ntsync` directly.
 
 ### 2.3 Environment Variables
@@ -128,7 +128,9 @@ Variables with a real consumer:
 | `MVGAL_VULKAN_DISABLE` | `1` | **Vulkan loader** | manifest `disable_environment` | Force the layer off for a launch |
 | `MVGAL_VULKAN_DEBUG` | `0` / `1` | `src/userspace/intercept/vulkan/vk_layer.c:131` | `getenv()` | Layer debug logging |
 | `MVGAL_STRATEGY` | see [§5.3](#53-strategy-names) | execution and interception layers | Scheduling strategy |
-| `MVGAL_FRAME_PACING_DEBUG` | any | `steam/mvgal_frame_pacer.c:156` | `getenv()` | Frame-pacer trace output |
+| `MVGAL_FRAME_PACING` | `1` | `src/userspace/intercept/vulkan/vk_layer.c` | `getenv()` | **Since v0.7.50:** enable refresh-aligned present pacing in the layer |
+| `MVGAL_REFRESH_HZ` | Hz | `src/userspace/intercept/vulkan/vk_layer.c` | `getenv()` | **New in v0.7.50:** explicit refresh-rate override; otherwise the connected DRM output's mode (libdrm), otherwise 60 Hz |
+| `MVGAL_FRAME_PACING_DEBUG` | any | `steam/mvgal_frame_pacer.c` | `getenv()` | Frame-pacer trace output |
 | `MVGAL_DAEMON_SOCK` | path | daemon/IPC | `getenv()` | Override the control socket path |
 | `MVGAL_SOCKET_PATH` | path | daemon/IPC | `getenv()` | Override the control socket path |
 | `MVGAL_RUN_DIR` | path | daemon | `getenv()` | Override the run directory |
@@ -184,7 +186,7 @@ The layer declares `"type": "GLOBAL"` and is nonetheless installed into `implici
 
 ### 3.2 Intercepted Functions
 
-The layer defines exactly 38 entry points.
+The layer defines 39 entry points.
 
 **Instance level**
 `vkCreateInstance`, `vkDestroyInstance`, `vkGetInstanceProcAddr`,
@@ -201,7 +203,7 @@ The layer defines exactly 38 entry points.
 `vkCreateShaderModule`, `vkDestroyShaderModule`
 
 **Queue level**
-`vkQueueSubmit`
+`vkQueueSubmit`, `vkQueuePresentKHR` *(added in v0.7.50 — see [§4](#4-frame-pacer))*
 
 **Memory level**
 `vkAllocateMemory`, `vkFreeMemory`, `vkMapMemory`, `vkUnmapMemory`,
@@ -217,8 +219,8 @@ The layer defines exactly 38 entry points.
 **Extension / layer enumeration**
 `vkEnumerateDeviceExtensionProperties`, `vkEnumerateDeviceLayerProperties`
 
-> [!important] `vkQueueSubmit` is intercepted. `vkQueuePresentKHR` is not.
-> `vkQueuePresentKHR`, `vkQueueSubmit2`, `vkAcquireNextImageKHR` and `vkWaitForFences` appear **nowhere** in `src/userspace/intercept/vulkan/`. Anything in this document that described a presentation-path hook was wrong. `vkQueueWaitIdle` exists only in the *ICD* (`src/userspace/vulkan_icd/icd_entry.c`), which is a different component.
+> [!important] `vkQueueSubmit` and — since v0.7.50 — `vkQueuePresentKHR` are intercepted.
+> `vkQueuePresentKHR` was added in v0.7.50: the layer counts every present and, when `MVGAL_FRAME_PACING=1`, holds it on a refresh-aligned slot via `mvgal_fp_acquire_slot()` before forwarding to the driver. `vkAcquireNextImageKHR` and `vkWaitForFences` remain unintercepted, and `vkQueueSubmit2`/`vkQueueSubmit2KHR` are served only on Vulkan ≥ 1.3 header builds. `vkQueueWaitIdle` exists only in the *ICD* (`src/userspace/vulkan_icd/icd_entry.c`), which is a different component.
 
 ### 3.3 What the Layer Does at Submit
 
@@ -232,40 +234,68 @@ There is no `ctx->next_vkQueueSubmit` member: the layer resolves the next hop th
 
 ### 4.1 Purpose
 
-Multi-GPU AFR can cause microstutter if frames are delivered at uneven intervals. The frame pacer is intended to hold completed frames and release them at consistent intervals.
+Multi-GPU AFR can cause microstutter if frames are delivered at uneven intervals. The frame pacer holds completed frames and releases them at consistent intervals.
 
-> [!danger] The pacer is not connected to the submission path
-> `runtime/daemon/daemon.cpp:208` calls `mvgal_fp_create(60)` — a **hardcoded 60 Hz**, not a detected refresh rate. `runtime/daemon/metrics_collector.cpp:64` attaches a statistics callback. **That is the complete set of callers.** A tree-wide search for `mvgal_fp_submit_frame` finds only its definition in `steam/mvgal_frame_pacer.c:217` and its declaration in the header — no call site anywhere, including tests. No frame is ever placed in the ring buffer, so `frames_paced`, `frames_dropped` and jitter stay at zero in every live deployment.
+> [!info] Since v0.7.50 the pacer is on the presentation path — in the Vulkan layer
+> `src/userspace/intercept/vulkan/vk_layer.c` intercepts `vkQueuePresentKHR`: it
+> counts every present (`mvgal_vk_layer_present_count()`) and, when
+> `MVGAL_FRAME_PACING=1`, calls `mvgal_fp_acquire_slot()` on a lazily created
+> layer-local pacer before forwarding to the driver's real
+> `vkQueuePresentKHR` (`mvgal_vk_layer_paced_present_count()` counts paced
+> presents). The refresh rate is `MVGAL_REFRESH_HZ` if set and valid, else the
+> connected DRM output's mode read through libdrm (`drmModeGetResources` /
+> `drmModeGetConnector`), else 60 Hz. Pacing is therefore real for Vulkan
+> titles running through the layer — including under Proton, where the layer
+> is loaded inside the winevulkan process. It is still a **software**
+> interval: the slot deadline is `last + 1e9/refresh_hz` and the wait is a
+> clock wait, not a `drmWaitForVBlank` or page-flip fence.
+>
+> The daemon still creates its own pacer at startup
+> (`runtime/daemon/daemon.cpp`, `mvgal_fp_create(60)`) with a metrics
+> callback, but the asynchronous queue API `mvgal_fp_submit_frame()` still
+> has no production caller — the daemon-side pacer remains statistics-only.
+> Since v0.7.50 `steam/mvgal_frame_pacer.c` is a static library
+> (`mvgal_frame_pacer`) shared by the daemon and the layer, so both use one
+> implementation of the slot logic.
 
 ### 4.2 Architecture
 
 ```mermaid
 flowchart TD
-    Caller["mvgal_fp_submit_frame(fp, frame_id, gpu_index)<br/>(defined, never called)"]
-    Caller --> GUARD{"fp->enabled?"}
-    GUARD -->|"no"| RET0["return 0"]
-    GUARD -->|"yes"| FULL{"ring full?<br/>count >= MVGAL_FP_MAX_FRAMES"}
-    FULL -->|"yes"| DROP["frames_dropped++<br/>return -1"]
-    FULL -->|"no"| SLOT["entry = ring[head]<br/>ready_ns = mono_ns()<br/>target_present_ns = last + interval"]
-    SLOT --> PUSH["head++ / count++<br/>cond_signal"]
-    PUSH --> REL["Release thread:<br/>nanosleep(target_present_ns - now)"]
-    REL --> STAT["frames_paced++<br/>jitter sample recorded"]
+    Present["vkQueuePresentKHR (layer)"] --> COUNT["present_count++"]
+    COUNT --> EN{"MVGAL_FRAME_PACING=1?"}
+    EN -->|"no"| FWD["forward to driver present"]
+    EN -->|"yes"| SLOT["mvgal_fp_acquire_slot(pacer)<br/>blocks until next refresh-aligned deadline;<br/>never delays a late frame"]
+    SLOT --> PACED["paced_present_count++"]
+    PACED --> FWD
+    subgraph Pacer["mvgal_frame_pacer (shared static lib)"]
+        S1["synchronous slot API: acquire_slot"]
+        S2["asynchronous queue API: submit_frame<br/>(defined; no production caller)"]
+    end
 ```
 
 > [!note] "vsync" here is a software interval, not a hardware signal
-> The target presentation time is computed as `last_present_ns + frame_interval_ns`, where `frame_interval_ns = 1000000000ULL / refresh_hz`, and the release thread waits with `nanosleep()` (`steam/mvgal_frame_pacer.c:90-96, 231-247`). There is **no `drmWaitForVBlank()` call, no DRM page-flip wait, and no presentation semaphore** anywhere in the pacer. The previous diagram's "Wait for next vsync boundary → Signal presentation semaphore" described a mechanism that was never written.
+> The target presentation time is computed as `last_present_ns + frame_interval_ns`, where `frame_interval_ns = 1000000000ULL / refresh_hz`. There is **no `drmWaitForVBlank()` call, no DRM page-flip wait, and no presentation semaphore** in the wait itself — the refresh *rate* is detected from DRM, the pacing is a monotonic-clock deadline.
 
 ### 4.3 Configuration
 
-```c
-runtime/daemon/daemon.cpp:208
-    m_frame_pacer = mvgal_fp_create(60);   /* 60 Hz, hardcoded */
+Pacing is off by default and enabled per launch:
+
+```bash
+MVGAL_FRAME_PACING=1 MVGAL_VULKAN_ENABLE=1 %command%
 ```
 
-> [!warning] `MVGAL_FRAME_PACING` is never read
-> The variable is exported by `tools/mvgal-steam-setup.c:338`, suggested by `tools/mvgal-compat.c:89`, and set by `steam/mvgal_steam_compat.sh`. A `getenv("MVGAL_FRAME_PACING")` search returns **zero hits**. Setting it changes nothing today. There is also **no `MVGAL_REFRESH_HZ`** variable — `mvgal_fp_set_refresh_hz()` exists in the API but is called from nowhere.
->
-> The only frame-pacing variable with a real reader is `MVGAL_FRAME_PACING_DEBUG` (`steam/mvgal_frame_pacer.c:156`).
+`mvgal-steam-setup --frame-pacing` writes `MVGAL_FRAME_PACING=1` into a game's
+launch options — and since v0.7.50 that variable has a real consumer (the
+layer's `vkQueuePresentKHR` hook). `MVGAL_REFRESH_HZ` overrides the detected
+refresh rate; without it the layer reads the connected DRM output's mode and
+falls back to 60 Hz.
+
+> [!note] The daemon's pacer is still created at a hardcoded 60 Hz
+> `runtime/daemon/daemon.cpp` calls `mvgal_fp_create(60)` for its own
+> statistics-only instance; the *layer* detects the real refresh rate. The
+> only frame-pacing debug variable is `MVGAL_FRAME_PACING_DEBUG`, read by
+> `steam/mvgal_frame_pacer.c`.
 
 ### 4.4 Frame Pacer API
 
@@ -284,7 +314,7 @@ double avg_jitter_us;
 mvgal_fp_get_stats(pacer, &frames_paced, &frames_dropped, &avg_jitter_us);
 ```
 
-The full surface also includes `mvgal_fp_destroy()`, `mvgal_fp_set_refresh_hz()` and `mvgal_fp_set_stats_callback()`.
+The full surface also includes `mvgal_fp_destroy()`, `mvgal_fp_set_refresh_hz()`, `mvgal_fp_set_stats_callback()`, and — added in v0.7.50 for the present-path hook — the synchronous slot API `mvgal_fp_acquire_slot()` (blocks until the next refresh-aligned slot, never delays a late frame), `mvgal_fp_set_enabled()`, `mvgal_fp_is_enabled()`, `mvgal_fp_get_refresh_hz()` and `mvgal_fp_get_frame_interval_ns()`. `mvgal_fp_submit_frame()` remains the asynchronous queue API; it is unit-tested (`test_frame_pacer`, 43 assertions) but has no production caller — the layer uses the synchronous path. `test_vulkan_present_pacing` drives a real headless swapchain through the layer, including a control run that switches pacing off at run time.
 
 ---
 
@@ -480,8 +510,8 @@ It ships a built-in profile table. Each entry pairs a game name with a strategy 
 | dota 2 | `sfr` | SFR recommended for UI-heavy scenes |
 | witcher 3 | `hybrid` | Hybrid works well |
 
-> [!note] The `MVGAL_FRAME_PACING=1` this tool writes has no effect
-> See [§4.3](#43-configuration).
+> [!note] `MVGAL_FRAME_PACING=1` now has an effect (v0.7.50)
+> The layer's `vkQueuePresentKHR` hook reads it — see [§4.3](#43-configuration).
 
 > [!caution] It does not create a `compat_tools.d` manifest
 > The previous version of this page said the tool creates `~/.local/share/Steam/steamapps/common/Proton - MVGAL/` and `~/.local/share/Steam/steamapps/compat_tools.d/mvgal.json`. **It does not.** It edits `appinfo.vdf` launch options only. A search for `compat_tools` and `VersionString` in the C sources returns nothing.
@@ -576,7 +606,11 @@ MVGAL_STRATEGY=single MVGAL_VULKAN_DISABLE=1 %command%
 # Layer debug logging
 export MVGAL_VULKAN_DEBUG=1
 
-# Frame-pacer trace (this one has a real reader)
+# Frame pacing for Vulkan presents (real since v0.7.50)
+export MVGAL_FRAME_PACING=1
+export MVGAL_REFRESH_HZ=144   # optional override; else DRM mode, else 60
+
+# Frame-pacer trace
 export MVGAL_FRAME_PACING_DEBUG=1
 
 # View current state
@@ -621,9 +655,9 @@ journalctl -u mvgal-daemon.service | grep -i "not loaded\|userspace-only"
 
 ## 10. Known Limitations
 
-1. **The frame pacer is inert.** No call site for `mvgal_fp_submit_frame()` exists, and its refresh rate is hardcoded to 60 Hz. Frame pacing is not happening.
-2. **AFR has no coordinator.** The layer picks a GPU for `vkQueueSubmit`, but nothing sequences alternating frames; there is no present-path interception.
-3. **"Vsync" is a software interval.** The pacer computes a target time from `1e9 / refresh_hz` and waits with `nanosleep()`. It does not wait on a real display signal.
+1. **Frame pacing is real but software-only and Vulkan-only.** Since v0.7.50 the layer paces `vkQueuePresentKHR` on a refresh-aligned monotonic-clock interval when `MVGAL_FRAME_PACING=1` — no hardware vblank wait, no DRM page-flip fence. OpenGL and other APIs have no present hook, and the daemon-side pacer's asynchronous `mvgal_fp_submit_frame()` queue still has no production caller.
+2. **AFR has no coordinator.** The layer picks a GPU for `vkQueueSubmit` and can now delay presents, but nothing sequences alternating frames per se; there is no per-frame acquire/swapchain-ownership arbitration.
+3. **"Vsync" is a software interval.** The pacer computes a target time from `1e9 / refresh_hz` (rate detected from the DRM connector mode or `MVGAL_REFRESH_HZ`) and waits on the monotonic clock. It does not wait on a real display signal.
 4. **Five launch variables are emitted but never read.** `MVGAL_ENABLED`, `MVGAL_GPUS`, `MVGAL_LOW_LATENCY`, `MVGAL_STEAM_MODE`, `MVGAL_PROTON_MODE` — set by `execution.c`, consumed by nothing. `ENABLE_MVGAL` (the old manual-launch toggle) is also no longer read — see [§2.1](#21-steam-launch-options) and [§2.3](#23-environment-variables). The layer is activated with `MVGAL_VULKAN_ENABLE=1`, which the Vulkan loader honours directly.
 5. **`compat/steam/` and `compat/wow64/` are not built.** The Proton plugin and the WoW64 thunk layer are dormant.
 6. **The Steam compatibility tool is not packaged.** No build installs `steam/toolmanifest.vdf` or `compatibilitytool.vdf`, and both still name version `0.2.2`.
@@ -643,7 +677,7 @@ journalctl -u mvgal-daemon.service | grep -i "not loaded\|userspace-only"
 
 ## 12. Future Improvements
 
-1. **Wire up the frame pacer.** Connect `mvgal_fp_submit_frame()` to the submission path, detect the real refresh rate instead of hardcoding 60 Hz, and consider a DRM page-flip wait in place of `nanosleep()`.
+1. ~~**Wire up the frame pacer**~~ — done in v0.7.50 for the Vulkan present path (`vkQueuePresentKHR` + `MVGAL_FRAME_PACING=1`); remaining work is a hardware vblank/page-flip wait in place of the monotonic-clock interval, pacing for non-Vulkan APIs, and a caller for the asynchronous `mvgal_fp_submit_frame()` queue.
 2. **Build the remaining `compat/` components.** `compat/CMakeLists.txt` exists since v0.7.49 but only adds `wow64` and `windows`; extending it to `steam/` would activate the Proton plugin, and `ntsync/`, `ldpreload/`, `vulkan_layer/`, `dxvk_bridge/` and `vkd3d_bridge/` are still unbuilt (the DXVK/VKD3D bridges now fail honestly on `dlopen` failure when built).
 3. **Package the compatibility tool.** Install `steam/` into `compatibilitytools.d` and bump the VDF version stamp from 0.2.2.
 4. **Reconcile the strategy vocabularies.** Three lists of 13 / 11 / 9 names should become one.
@@ -667,10 +701,10 @@ Every claim below was in the 0.7.13 edition of this page. Each was checked again
 | `vkQueueWaitIdle` intercepted by the layer | It exists only in the ICD |
 | `vkGetDeviceQueue2` intercepted | Not intercepted |
 | `mvgal_layer_get_context()`, `mvgal_scheduler_select_gpu()`, `mvgal_ipc_send_submit()`, `ctx->next_vkQueueSubmit` | **None exist.** Layer uses the standard loader dispatch chain |
-| `vkQueuePresentKHR` → `mvgal_frame_pacer_submit(...)` | `vkQueuePresentKHR` is not intercepted; the function is `mvgal_fp_submit_frame()` and has no caller |
+| `vkQueuePresentKHR` → `mvgal_frame_pacer_submit(...)` | Was correct that no such hook existed; **v0.7.50 added it** — the layer intercepts `vkQueuePresentKHR` and calls `mvgal_fp_acquire_slot()` when `MVGAL_FRAME_PACING=1` |
 | "Wait for next vsync boundary / Signal presentation semaphore" | Software interval plus `nanosleep()`. No hardware vsync, no presentation semaphore |
-| `MVGAL_REFRESH_HZ` | Does not exist. `mvgal_fp_create(60)` is hardcoded |
-| `MVGAL_FRAME_PACING` toggles pacing | Never read by any component |
+| `MVGAL_REFRESH_HZ` | Did not exist at that revision; **added in v0.7.50** — explicit refresh-rate override for the layer's present pacing |
+| `MVGAL_FRAME_PACING` toggles pacing | Was never read at that revision; **v0.7.50 gave it a consumer** — the layer's `vkQueuePresentKHR` hook |
 | `MVGAL_GPU_MASK` | Never read. `steam/mvgal_steam_compat.sh` exports it; nothing consumes it |
 | `ENABLE_MVGAL` | Never read by built code. Its only listed consumer was `compat/steam/mvgal_proton.cpp:89`, which lives in `compat/steam/` — a directory with no `CMakeLists.txt`, so the Proton plugin is never compiled. The layer is enabled instead with `MVGAL_VULKAN_ENABLE=1` via the manifest's `enable_environment` block, which the Vulkan loader honours. |
 | `MVGAL_LOG_PATH` | Does not exist |

@@ -1,7 +1,7 @@
 ---
 tags: [mvgal, design, reference]
 aliases: [Design Document, Design]
-mvgal_version: "0.7.49"
+mvgal_version: "0.7.50"
 mvgal_verified: 2026-11-29
 mvgal_role: design
 mvgal_order: 7
@@ -9,9 +9,9 @@ mvgal_order: 7
 
 # MVGAL Design Document
 
-> **Implementation status:** Source metadata is 0.7.49. The source changelog documents through 0.7.49. Treat design/API descriptions as available only where the relevant code path and runtime capability are verified; unsupported kernel submission and VRAM allocation return `-EOPNOTSUPP`.
+> **Implementation status:** Source metadata is 0.7.50. The source changelog documents through 0.7.50. Treat design/API descriptions as available only where the relevant code path and runtime capability are verified; unsupported kernel submission and VRAM allocation return `-EOPNOTSUPP`.
 
-**Source version:** 0.7.49 | **Last Updated:** November 2026
+**Source version:** 0.7.50 | **Last Updated:** November 2026
 
 ---
 
@@ -57,7 +57,7 @@ The device registers with `driver_features = DRIVER_RENDER | DRIVER_HAVE_IRQ | D
 
 The daemon (`runtime/daemon/ipc_server.hpp`) accepts **two protocols on the same socket**, selected by the magic in the client's first frame and fixed for the connection (v0.7.48):
 
-- **Native binary** — magic `'MVGL'` (`0x4D56474C`), a 28-byte header of seven `uint32` fields in network byte order (`magic`, `version`, `message_type`, `request_id`, `payload_size`, `flags`, `reserved`) followed by a packed C-struct payload. `IPC_VERSION` is **2**; an unknown version is refused. Message types are the `IpcMessageType` enum — `HELLO` = 0 through `SET_PCI_RUNTIME_PM` = 65, including `SUBMIT_KERNEL` = 32, `WORKLOAD_REPORT` = 33, `GET_POWER_STATUS` = 53, the fan/voltage messages 54–59 and the parking messages 64–65.
+- **Native binary** — magic `'MVGL'` (`0x4D56474C`), a 28-byte header of seven `uint32` fields in network byte order (`magic`, `version`, `message_type`, `request_id`, `payload_size`, `flags`, `reserved`) followed by a packed C-struct payload. `IPC_VERSION` is **2**; an unknown version is refused. Message types are the `IpcMessageType` enum — `HELLO` = 0 through `RESTORE_POWER_LIMITS` = 66 (v0.7.50), including `SUBMIT_KERNEL` = 32, `WORKLOAD_REPORT` = 33, `GET_POWER_STATUS` = 53, the fan/voltage messages 54–59, the parking messages 64–65 and `RESTORE_POWER_LIMITS` = 66.
 - **JSON control** — magic `'MVGJ'` (`0x4D56474A`), same frame header with a UTF-8 JSON payload. Added in v0.7.48 so language bindings need no struct layouts; 17 methods dispatched by `runtime/daemon/json_api.cpp` over the same daemon objects as the native handlers, parsed by the in-tree strict RFC 8259 subset `json_lite.cpp`. Specification: `docs/IPC_PROTOCOL.md`.
 
 A separate public-header enum `mvgal_ipc_message_type_t` (`include/mvgal/mvgal_ipc.h`, values 0–10) exists for the userspace client wrappers in `src/userspace/daemon/ipc.c`, which speak the `MVGL` wire protocol to interoperate with the daemon. A legacy `MVGA` (`0x4D564741`) header remains in that file for the userspace daemon's own server loop.

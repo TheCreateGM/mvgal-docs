@@ -1,7 +1,7 @@
 ---
 tags: [mvgal, api, reference]
 aliases: [API Reference, API]
-mvgal_version: "0.7.49"
+mvgal_version: "0.7.50"
 mvgal_verified: 2026-11-29
 mvgal_role: reference
 mvgal_order: 8
@@ -9,15 +9,15 @@ mvgal_order: 8
 
 # MVGAL Public API Reference
 
-> **Implementation status:** Source metadata is 0.7.49. The source changelog documents through 0.7.49. Treat design/API descriptions as available only where the relevant code path and runtime capability are verified; unsupported kernel submission and VRAM allocation return `-EOPNOTSUPP`.
+> **Implementation status:** Source metadata is 0.7.50. The source changelog documents through 0.7.50. Treat design/API descriptions as available only where the relevant code path and runtime capability are verified; unsupported kernel submission and VRAM allocation return `-EOPNOTSUPP`.
 
-**Source version:** 0.7.49 | **Header:** `#include <mvgal/mvgal.h>`
+**Source version:** 0.7.50 | **Header:** `#include <mvgal/mvgal.h>`
 
 ---
 
 ## Public C Headers
 
-MVGAL currently contains 31 public C headers under `include/mvgal/`. The main header `mvgal.h` includes all core subsystem headers.
+MVGAL currently contains 33 public C headers under `include/mvgal/`. The main header `mvgal.h` includes all core subsystem headers.
 
 | Header | Description |
 |--------|-------------|
@@ -52,6 +52,8 @@ MVGAL currently contains 31 public C headers under `include/mvgal/`. The main he
 | `mvgal_network.h` | Network pooling / RDMA |
 | `mvgal_wow64.h` | WoW64 filesystem redirection types |
 | `mvgal_mock.h` | Synthetic GPU topology backend for deterministic tests (v0.7.18) |
+| `mvgal_scan.h` | Cross-GPU prefix-scan aggregation primitive — three-phase distributed scan (v0.7.50) |
+| `mvgal_stencil.h` | Cross-GPU stencil aggregation primitive with halo exchange (v0.7.50) |
 
 ---
 
@@ -543,6 +545,122 @@ mvgal_error_t mvgal_execution_get_steam_profile(const mvgal_steam_profile_reques
 
 ---
 
+## Aggregation Primitives (`mvgal_scan.h`, `mvgal_stencil.h`)
+
+Added in v0.7.50. Both modules are self-contained (C standard library only),
+so they unit-test on machines with no GPU and are reused by the daemon, the
+execution layer and device backends. `mvgal_scan_local_ref` /
+`mvgal_stencil_step_ref` are the CPU oracles; device backends supply their own
+local-step callbacks.
+
+### Prefix scan (`mvgal_scan.h`)
+
+The third data-parallel primitive after map and reduce: every output element
+depends on all inputs before it. The distributed algorithm is three phases —
+per-chunk local scan, a host-side exclusive prefix of the chunk totals, then an
+offset added to each chunk's local scan.
+
+```c
+typedef struct {
+    uint64_t offset; /* global index of the chunk's first element */
+    uint64_t count;  /* elements in the chunk (may be 0) */
+    uint32_t gpu;    /* assigned GPU index (informational) */
+} mvgal_scan_chunk_t;
+
+typedef void (*mvgal_scan_local_fn)(const float *in, float *out,
+                                    uint64_t count, bool inclusive,
+                                    double *total, void *ctx);
+
+mvgal_scan_status_t mvgal_scan_local_ref(...);          /* reference/oracle */
+mvgal_scan_status_t mvgal_scan_chunk_offsets(const double *totals,
+                                             size_t nchunks, double *base);
+mvgal_scan_status_t mvgal_scan_execute(const mvgal_scan_chunk_t *chunks,
+                                       size_t nchunks, const float *in,
+                                       float *out, uint64_t n, bool inclusive,
+                                       mvgal_scan_local_fn local_fn, void *ctx);
+mvgal_scan_status_t mvgal_scan_execute_partitioned(uint32_t nchunks,
+                                                   const float *in, float *out,
+                                                   uint64_t n, bool inclusive,
+                                                   mvgal_scan_local_fn local_fn,
+                                                   void *ctx,
+                                                   mvgal_scan_chunk_t **chunks_out);
+```
+
+Chunks must tile `[0, n)` contiguously and in order; a partition that does not
+is rejected with `MVGAL_SCAN_ERR_RANGE`. `local_fn == NULL` selects the
+reference CPU scan.
+
+### Stencil (`mvgal_stencil.h`)
+
+The fourth primitive, and the first with a neighbourhood dependency: each
+output element reads a window of inputs around it, so a chunk cut needs halo
+(r) values from each neighbour per iteration. Radius up to
+`MVGAL_STENCIL_MAX_RADIUS` (8); boundary modes `MVGAL_STENCIL_BOUNDARY_ZERO`,
+`_CLAMP`, `_WRAP`.
+
+```c
+typedef struct {
+    uint64_t offset;
+    uint64_t count;
+    uint32_t gpu;
+} mvgal_stencil_chunk_t;
+
+typedef void (*mvgal_stencil_step_fn)(const float *in, float *out,
+                                      uint64_t count,
+                                      const float *left_halo,
+                                      const float *right_halo,
+                                      const float *coeffs, uint32_t radius,
+                                      void *ctx);
+
+typedef struct {
+    uint64_t iterations;
+    uint64_t chunks;
+    uint64_t halo_values_exchanged; /* real cross-chunk traffic */
+    uint64_t halo_values_resolved;  /* exchange + boundary rule */
+    uint64_t elements_computed;
+} mvgal_stencil_stats_t;
+
+void mvgal_stencil_step_ref(const float *in, float *out, uint64_t count,
+                            const float *left_halo, const float *right_halo,
+                            const float *coeffs, uint32_t radius, void *ctx);
+mvgal_stencil_status_t mvgal_stencil_halos(uint32_t radius,
+                                           mvgal_stencil_boundary_t boundary,
+                                           const float *own_first,
+                                           const float *own_last,
+                                           const float *prev_last,
+                                           const float *next_first,
+                                           float *left_halo,
+                                           float *right_halo);
+mvgal_stencil_status_t mvgal_stencil_execute(
+    const mvgal_stencil_chunk_t *chunks, size_t nchunks, const float *in,
+    float *out, uint64_t n, const float *coeffs, uint32_t radius,
+    uint32_t iterations, mvgal_stencil_boundary_t boundary,
+    mvgal_stencil_step_fn step_fn, void *ctx,
+    mvgal_stencil_stats_t *stats);
+mvgal_stencil_status_t mvgal_stencil_execute_partitioned(...);
+mvgal_stencil_status_t mvgal_stencil_validate(const mvgal_stencil_chunk_t *chunks,
+                                               size_t nchunks, uint64_t n);
+float mvgal_stencil_reference_element(const float *in, uint64_t n,
+                                      uint64_t index, const float *coeffs,
+                                      uint32_t radius,
+                                      mvgal_stencil_boundary_t boundary);
+mvgal_stencil_status_t mvgal_stencil_reference_run(const float *in, float *out,
+                                                   uint64_t n, const float *coeffs,
+                                                   uint32_t radius,
+                                                   uint32_t iterations,
+                                                   mvgal_stencil_boundary_t boundary);
+```
+
+`mvgal_stencil_halos()` is the single place that encodes the boundary policy —
+the CPU orchestrator and the daemon's GPU path share it, so both apply
+identical rules. `stats->halo_values_exchanged` measures the real cross-GPU
+traffic of a run instead of assuming it. On the daemon side the same contract
+is reachable as `WorkloadOp::AUTO_STENCIL_1D` (mapped per API to
+`OPENCL_STENCIL_KERNEL`, `VULKAN_STENCIL_COMPUTE` or `CUDA_STENCIL_KERNEL`)
+via `mvgal-exec --op stencil`.
+
+---
+
 ## IPC API (`mvgal_ipc.h`)
 
 ```c
@@ -589,7 +707,7 @@ The `mvgal_ipc.h` client functions in `src/userspace/daemon/ipc.c` speak the nat
 | `MVGAL_IPC_MSG_CONFIG_SET` | 9 | Set configuration |
 | `MVGAL_IPC_MSG_ERROR` | 10 | Error response |
 
-**Daemon wire message types** (`IpcMessageType` in `ipc_server.hpp`, native protocol) include `HELLO` = 0, `SUBMIT_KERNEL` = 32, `WORKLOAD_REPORT` = 33, `GET_POWER_STATUS` = 53, `GET_FAN_STATUS` = 54, `SET_FAN_CONTROL` = 55, `SET_FAN_SPEED` = 56, `SET_FAN_CURVE` = 57, `GET_VOLTAGE_OFFSET_STATUS` = 58, `SET_VOLTAGE_OFFSET` = 59, `GET_PARKING_STATUS` = 64, `SET_PCI_RUNTIME_PM` = 65; see `docs/IPC_PROTOCOL.md` in the source tree for the complete table.
+**Daemon wire message types** (`IpcMessageType` in `ipc_server.hpp`, native protocol) include `HELLO` = 0, `SUBMIT_KERNEL` = 32, `WORKLOAD_REPORT` = 33, `GET_POWER_STATUS` = 53, `GET_FAN_STATUS` = 54, `SET_FAN_CONTROL` = 55, `SET_FAN_SPEED` = 56, `SET_FAN_CURVE` = 57, `GET_VOLTAGE_OFFSET_STATUS` = 58, `SET_VOLTAGE_OFFSET` = 59, `GET_PARKING_STATUS` = 64, `SET_PCI_RUNTIME_PM` = 65, `RESTORE_POWER_LIMITS` = 66 (v0.7.50); see `docs/IPC_PROTOCOL.md` in the source tree for the complete table.
 
 ## Collective Communication API (`mvgal_ccl.h`)
 
@@ -713,7 +831,7 @@ There are **no `SD_BUS_PROPERTY` entries** — the vtable contains only the six 
 
 MVGAL ships **no Vulkan extensions.** The interception layer and the ICD implement the standard Vulkan API and are selected by the loader, not by a `VK_MVGAL_*` extension.
 
-The layer is a standard global layer: `VK_LAYER_MVGAL`, `api_version 1.4.0`, installed to `/usr/share/vulkan/implicit_layer.d/VK_LAYER_MVGAL.json`, enabled with `MVGAL_VULKAN_ENABLE=1` and disabled with `MVGAL_VULKAN_DISABLE=1`. It intercepts 38 standard entry points including `vkQueueSubmit`, and notably does **not** intercept `vkQueuePresentKHR`, `vkAcquireNextImageKHR`, or `vkWaitForFences`. See [STEAM_INTEGRATION](STEAM_INTEGRATION.md) for the full list and the frame-pacing implications.
+The layer is a standard global layer: `VK_LAYER_MVGAL`, `api_version 1.4.0`, installed to `/usr/share/vulkan/implicit_layer.d/VK_LAYER_MVGAL.json`, enabled with `MVGAL_VULKAN_ENABLE=1` and disabled with `MVGAL_VULKAN_DISABLE=1`. It intercepts 39 standard entry points including `vkQueueSubmit` and — since v0.7.50 — `vkQueuePresentKHR`, which the layer holds on a refresh-aligned slot when `MVGAL_FRAME_PACING=1` (see [STEAM_INTEGRATION](STEAM_INTEGRATION.md) §4). `vkAcquireNextImageKHR` and `vkWaitForFences` remain unintercepted.
 
 > Earlier revisions of this document listed six `VK_MVGAL_*` extensions. No such symbol exists anywhere in the source tree — it was a documentation error, and the table has been removed rather than corrected.
 
@@ -951,6 +1069,7 @@ The following claims appeared in earlier revisions of this document and have no 
 | IPC client calls without `fd` or `request_id` | Both are required parameters |
 | "12 ioctls" | 13 declared, 9 implemented, plus 10 separate DRM ioctls |
 | "26 headers" (in [MOC](MOC.md)) | 31 headers as of v0.7.28 — the count of 32 overstated by one, and the table itself had been missing `mvgal_nvml.h` |
+| Header count of 31 (through v0.7.49) | **33** as of v0.7.50 — `mvgal_scan.h` and `mvgal_stencil.h` were added |
 | Header count omitted `mvgal_mock.h` (v0.7.18) | It is a public header; see § Synthetic Topology Backend |
 | Rust functions returning `void` from mutating calls | They return `i32` status; `mvgal_mem_track` also takes a `gpu_index` |
 | `GpuCapability`-based `mvgal_cap_to_json` returning `const char *` | Takes a caller-supplied buffer and returns `i32` |

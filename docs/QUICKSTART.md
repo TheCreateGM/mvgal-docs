@@ -1,7 +1,7 @@
 ---
 tags: [mvgal, quickstart, guide]
 aliases: [Quick Start, Quickstart]
-mvgal_version: "0.7.49"
+mvgal_version: "0.7.50"
 mvgal_verified: 2026-11-29
 mvgal_role: guide
 mvgal_order: 1
@@ -9,7 +9,7 @@ mvgal_order: 1
 
 # MVGAL Quick Start
 
-> Source metadata is **0.7.49**; the source changelog documents releases through **0.7.49**. GPU discovery and API availability do not imply cross-vendor workload execution. Unsupported kernel submission and VRAM allocation paths return `-EOPNOTSUPP`.
+> Source metadata is **0.7.50**; the source changelog documents releases through **0.7.50**. GPU discovery and API availability do not imply cross-vendor workload execution. Unsupported kernel submission and VRAM allocation paths return `-EOPNOTSUPP`.
 
 ## 1. Inspect the package or build
 
@@ -46,7 +46,7 @@ mvgal-config --help
 mvgal-steam-setup --help
 ```
 
-Since v0.7.46 `mvgal --help` also lists the diagnostic commands `doctor [--json]`, `verify` (end-to-end self-check) and `test` (hardware validation battery), plus the power commands `set-power-curve`, `set-power-limit`, `psu-config` and `psu-headroom`. Since v0.7.47 `mvgal-caps` reports which PCI device is reachable through Vulkan, OpenCL, CUDA and VA-API — with provenance — and `mvgal-run` submits user-supplied kernels pooled across GPUs (`--verify` compares against a single-GPU reference). Since v0.7.48 `mvgal` adds `power-status`, `set-fan-control`, `set-fan-speed`, `set-fan-curve`, `set-fan-profile`, `fan-status`, `set-voltage-offset`, `voltage-status`, `park`, `unpark`, `park-status` and `set-pci-runtime-pm` (all reporting honest hardware outcomes — see [Power Management](POWER_MANAGEMENT.md)), `mvgal-exec --api auto --partition` and `mvgal-run --auto` exercise cross-API dispatch, and the daemon accepts a JSON control protocol (`'MVGJ'`) alongside the native binary protocol for language bindings.
+Since v0.7.46 `mvgal --help` also lists the diagnostic commands `doctor [--json]`, `verify` (end-to-end self-check) and `test` (hardware validation battery), plus the power commands `set-power-curve`, `set-power-limit`, `psu-config` and `psu-headroom`. Since v0.7.47 `mvgal-caps` reports which PCI device is reachable through Vulkan, OpenCL, CUDA and VA-API — with provenance — and `mvgal-run` submits user-supplied kernels pooled across GPUs (`--verify` compares against a single-GPU reference). Since v0.7.48 `mvgal` adds `power-status`, `set-fan-control`, `set-fan-speed`, `set-fan-curve`, `set-fan-profile`, `fan-status`, `set-voltage-offset`, `voltage-status`, `park`, `unpark`, `park-status` and `set-pci-runtime-pm` (all reporting honest hardware outcomes — see [Power Management](POWER_MANAGEMENT.md)), `mvgal-exec --api auto --partition` and `mvgal-run --auto` exercise cross-API dispatch, and the daemon accepts a JSON control protocol (`'MVGJ'`) alongside the native binary protocol for language bindings. Since v0.7.50 `mvgal restore-power-limits` puts driver-default power limits back on every GPU, `mvgal-exec --op stencil --iterations N --coeff A,B,C --boundary zero|clamp|wrap` runs the cross-GPU stencil contract with halo exchange, and the Vulkan layer paces `vkQueuePresentKHR` when `MVGAL_FRAME_PACING=1`.
 
 ## 4. Start and inspect the daemon
 

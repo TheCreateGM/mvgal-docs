@@ -1,7 +1,7 @@
 ---
 tags: [mvgal, build, guide]
 aliases: [Build Guide, Building, Compile]
-mvgal_version: "0.7.49"
+mvgal_version: "0.7.50"
 mvgal_verified: 2026-11-29
 mvgal_role: guide
 mvgal_order: 14
@@ -9,7 +9,7 @@ mvgal_order: 14
 
 # MVGAL Build Guide
 
-> Source metadata is **0.7.49**; the source changelog documents releases through **0.7.49**. This guide reflects the checked-in CMake, Meson, Bazel, Conan, and Cargo manifests. A successful build does not mean all hardware operations are supported.
+> Source metadata is **0.7.50**; the source changelog documents releases through **0.7.50**. This guide reflects the checked-in CMake, Meson, Bazel, Conan, and Cargo manifests. A successful build does not mean all hardware operations are supported.
 
 ## Requirements
 
@@ -203,6 +203,38 @@ The `BUILDTIME` pin is the non-obvious one. Exporting `SOURCE_DATE_EPOCH` alone 
 
 The remaining binary-RPM variance is **left in place deliberately**. `-Wl,--build-id=sha1` combined with `-fdebug-prefix-map` would fix both axes and was verified to work, but stripping or replacing build-ids degrades debuginfo and debuginfod correlation for a shipped `-debuginfo` subpackage. See [[docs/STATUS|Project Status]] § Reproducibility limits.
 
+### Release tarball and SBOM (v0.7.50)
+
+`scripts/mvgal-dist.sh` builds the release source tarball that the
+distribution packages consume:
+
+```bash
+scripts/mvgal-dist.sh                 # writes dist/mvgal-<version>.tar.gz{,.sha256}
+scripts/mvgal-dist.sh --update-pkgbuild   # also rewrites packaging/arch/PKGBUILD's source/checksum
+```
+
+The tarball is deterministic (sorted names, fixed ownership and mtime — two
+runs on the same tree hash identically), complete (tracked files **plus**
+untracked non-ignored files, so a tree with uncommitted work still produces a
+tarball that matches itself), and self-checking (the extracted tarball
+configures, builds and passes the stencil test). The version comes from
+`include/mvgal/mvgal_version.h`.
+
+`scripts/mvgal_sbom.py` produces the software bill of materials: it audits the
+per-file SPDX identifiers against a per-tree policy and emits CycloneDX 1.5 and
+SPDX 2.3 documents; `test_sbom` verifies both documents, the sha256 of every
+listed file, that generated files (kbuild's `*.mod.c`, CMake and cargo output)
+are not audited as sources, and that a header-less hand-written file still
+fails. Packages ship the CycloneDX document at `share/mvgal/sbom/mvgal.cdx.json`.
+
+Packaging fixes in the same release: the RPM spec's `%setup -n` now matches the
+`mvgal-<version>` directory that GitHub tag archives and the release tarball
+actually produce (previously `%prep` failed before compiling anything), and the
+Arch `PKGBUILD`'s `package()` installs through `cmake --install` instead of
+paths CMake does not create. The RPM `%post` also removes a stale
+`mvgal_icd.json` from `/usr/local/share/vulkan/icd.d` and `/etc/vulkan/icd.d` in
+addition to `/usr/share/vulkan/icd.d`.
+
 ### Jenkins
 
 The `mvgal-packages` job builds every distributable format — deb, rpm, tar.zst, AppImage and Flatpak — and verifies a `SHA256SUMS` over the results. It has no webhook and is triggered manually. `BUILD_FLATPAK` is a boolean parameter and defaults to true; the Flatpak stage needs a ~2 GB SDK cache under `$JENKINS_HOME/.flatpak-user`, which is why the job preserves that directory between runs.
@@ -218,6 +250,7 @@ The `mvgal-packages` job builds every distributable format — deb, rpm, tar.zst
 - Bazel module: source `MODULE.bazel`, `BUILD.bazel`, `.bazelrc`
 - Conan recipe: source `conanfile.py`
 - CI driver: source `scripts/mvgal_ci.py`
+- Release tarball builder and SBOM audit: source `scripts/mvgal-dist.sh`, `scripts/mvgal_sbom.py`
 - Meson options and targets: source `meson_options.txt` and `meson.build`
 - Rust workspace: source `Cargo.toml`
 - Package recipes: source `packaging/`

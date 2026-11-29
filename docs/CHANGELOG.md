@@ -1,7 +1,7 @@
 ---
 tags: [mvgal, changelog, reference]
 aliases: [Changelog, Release Notes]
-mvgal_version: "0.7.49"
+mvgal_version: "0.7.50"
 mvgal_verified: 2026-11-29
 mvgal_role: reference
 mvgal_order: 13
@@ -15,6 +15,182 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [0.7.50] - 2026-11-29
+
+Aggregation-primitives and presentation-path release: the cross-GPU
+**stencil** and **prefix-scan** primitives land (closing the documented
+"stencils not implemented; halo exchange absent" gap), the Vulkan layer
+now intercepts `vkQueuePresentKHR` so frame pacing is on the real
+presentation path for the first time, `mvgal restore-power-limits`
+returns driver defaults, and the release gained an SBOM tool and a
+deterministic source-tarball builder.
+
+### Added
+
+- **Cross-GPU stencil aggregation primitive** — the fourth
+  data-parallel primitive and the first with a neighbourhood
+  dependency. `include/mvgal/mvgal_stencil.h` and
+  `src/userspace/execution/mvgal_stencil.c` implement a 1-D stencil of
+  arbitrary radius (up to `MVGAL_STENCIL_MAX_RADIUS` = 8) with
+  `ZERO`/`CLAMP`/`WRAP` boundary modes, explicit halo resolution
+  (`mvgal_stencil_halos`), multi-iteration Jacobi-style stepping,
+  per-run halo-traffic statistics (`mvgal_stencil_stats_t`) and a CPU
+  reference (`mvgal_stencil_step_ref`, `mvgal_stencil_reference_run`).
+  Chunk boundaries need values the owning GPU does not hold, so halo
+  exchange is the primitive's contract, not a kernel detail. Every
+  vendor backend implements the same contract — `AUTO_STENCIL_1D`
+  (portable; the scheduler picks the device), `OPENCL_STENCIL_KERNEL`,
+  `VULKAN_STENCIL_COMPUTE` (a real compute pipeline built from
+  `src/tests/tests/integration/shaders/mvgal_stencil.comp`) and
+  `CUDA_STENCIL_KERNEL` (PTX) — with ghost cells resident on the device
+  between steps, so a multi-step run crosses the bus twice per step in
+  total rather than once per element. The scheduler's
+  `StencilRunExecution` drives the step loop, resolves each ghost from
+  the neighbour chunk (or the boundary rule at the ends of the global
+  range) and verifies the result against `mvgal_stencil_reference_run`.
+  Split grains are weighted for a stencil differently from an
+  element-wise kernel: the halo makes per-chunk work slightly
+  superlinear, so a single throughput measurement is preferred and a
+  10% floor keeps a small GPU from being handed a chunk whose halo cost
+  exceeds its share. Client: `mvgal-exec --op stencil --iterations N
+  --coeff A,B,C --boundary zero|clamp|wrap` over the v2
+  `SUBMIT_WORKLOAD` payload. Tests: `test_stencil` (unit, 4229
+  assertions) and `test_stencil_dispatch` (integration, 20 checks).
+  Measured on the three-GPU host: 1M elements over 20 steps across AMD
+  RX 6400, NVIDIA RTX 3050 and Intel Arc A380 verifies with max
+  absolute error 0 and 120 halo values exchanged; 8M elements over 50
+  steps likewise.
+- **Cross-GPU prefix-scan aggregation primitive** — the third
+  data-parallel primitive after map and reduce, and the one neither
+  can express (every output element depends on all inputs before it).
+  `include/mvgal/mvgal_scan.h` and `src/userspace/execution/mvgal_scan.c`
+  implement the standard three-phase distributed scan: per-chunk local
+  scan, a host-side exclusive prefix of the chunk totals, then an
+  offset applied to each chunk's local scan — the cross-GPU offset
+  propagation that turns G independent per-GPU scans into one exact
+  global scan. Inclusive and exclusive modes, empty chunks, uneven
+  splits and partition validation (a partition that does not tile
+  `[0, n)` is rejected). A device supplies its own on-GPU local scan
+  through `mvgal_scan_local_fn`; `mvgal_scan_local_ref` is the default
+  and the correctness oracle. Built into `mvgal_core` (CMake and
+  Meson); exercised by `test_prefix_scan` (1238 assertions across a
+  matrix of sizes, chunk counts and both modes, exact integer checks,
+  cross-chunk offset propagation), clean under `-Wall -Wextra` and
+  ASan/UBSan.
+- **Frame pacing is on the presentation path.** `steam/mvgal_frame_pacer.c`
+  gained the synchronous slot API `mvgal_fp_acquire_slot()` (blocks
+  until the next refresh-aligned slot, never delays a late frame),
+  `mvgal_fp_set_enabled()`, `mvgal_fp_is_enabled()`,
+  `mvgal_fp_get_refresh_hz()` and `mvgal_fp_get_frame_interval_ns()`.
+  The asynchronous queue path was corrected: it derived every target
+  from a timestamp the release thread only updated after waking, so
+  queued frames collapsed onto one target; the two paths now use
+  separate deadline chains. The Vulkan layer (`vk_layer.c`) now
+  intercepts `vkQueuePresentKHR`: it counts every present and, with
+  `MVGAL_FRAME_PACING=1`, holds the present back on the refresh-aligned
+  slot before forwarding to the driver. Refresh rate comes from
+  `MVGAL_REFRESH_HZ`, otherwise the connected DRM output's mode
+  (libdrm), otherwise 60 Hz. `mvgal_vk_layer_present_count()` and
+  `mvgal_vk_layer_paced_present_count()` expose the counters. The pacer
+  is now a static library (`mvgal_frame_pacer`) shared by the daemon
+  and the layer so both use one slot implementation. New tests:
+  `test_frame_pacer` (43 assertions) and `test_vulkan_present_pacing`
+  (a real headless swapchain through the layer, with a control run that
+  switches pacing off at run time).
+- **`mvgal restore-power-limits`** — new CLI command (IPC message
+  `RESTORE_POWER_LIMITS` = 66) puts the driver's default power limit
+  back on every GPU. Needed because a cap outlives the daemon that
+  wrote it.
+- **`mvgal-caps` indexes devices by DRM card number** — the same order
+  the library and the daemon use — and reports the card number in its
+  JSON output, so one index means one GPU in every tool.
+- **Software bill of materials.** `scripts/mvgal_sbom.py` audits the
+  per-file SPDX identifiers against a per-tree policy and emits
+  CycloneDX 1.5 and SPDX 2.3 documents; `test_sbom` checks both
+  documents, the sha256 of every listed file, that generated files
+  (kbuild's `*.mod.c`, CMake and cargo output) are not audited as
+  sources, and that a hand-written file without a header still fails.
+  Packages ship the CycloneDX document at `share/mvgal/sbom/mvgal.cdx.json`.
+- **`scripts/mvgal-dist.sh`** builds the release tarball: deterministic
+  (sorted names, fixed ownership and mtime — two runs hash identically),
+  complete (tracked files plus untracked non-ignored files, so a tree
+  with uncommitted work still produces a tarball that matches itself),
+  and self-checking (the extracted tarball configures, builds and
+  passes the stencil test). Records the SHA-256 in `dist/` and can
+  write it into `packaging/arch/PKGBUILD` (`--update-pkgbuild`).
+- **`bindings_protocol_conformance` test**
+  (`src/tests/tests/test_bindings_protocol_conformance.sh`): a static
+  check that each ported language binding's frame magic, protocol
+  version and header size still match the daemon's, and that every
+  method name a binding sends is one the daemon dispatches. The
+  bindings speak the JSON control protocol over the socket without
+  linking the C library, so the protocol constants they hard-code are
+  the ABI that can drift; the test needs no daemon, no hardware and no
+  toolchain. Bindings never ported are reported as such and cannot
+  pass.
+- **`test_caps_json_valid`** now reports the loader-sandbox section as
+  skipped when the `unshare` bind did not take effect, instead of
+  failing with a message that blamed the tool; it also proves the
+  namespace really took effect and keeps stdout free of anything but
+  the JSON document.
+
+### Fixed
+
+- **Go binding missing `go.mod`.** `.gitignore`'s `*.mod` rule (there
+  for kbuild's object metadata) also matched `bindings/go/go.mod`, so
+  the file was never committed and `bindings_smoke` failed on a clean
+  checkout.
+- **RPM spec and Arch PKGBUILD could not build from a source archive.**
+  `%setup -n mvgal-v%{version}` did not match the directory both GitHub
+  tag archives and the release tarball produce (`mvgal-%{version}`), so
+  `%prep` failed before compiling; `packaging/arch/PKGBUILD` had the
+  same class of bug (`cd "$srcdir/$pkgname"` vs the extracted
+  `$pkgname-$pkgver`, and `package()` installing from paths CMake does
+  not create). `package()` now installs through `cmake --install`, so
+  the package layout is the project's install rules by construction.
+- **IPC read throttle.** `IpcClientConnection::readMessageHeader()`
+  slept 10 ms per empty read, throttling the daemon loop and every
+  multi-step workload with it (a stencil step cost ~110 ms). It now
+  reports MESSAGE/NONE/CLOSED, the loop polls at 1 ms while work is
+  running, and a step costs ~7 ms.
+- **Meson `test_vulkan_layer_submit` missing build edge.** The test
+  executable links the Vulkan loader, not `libVK_LAYER_MVGAL.so`, so a
+  fresh `meson test` left the layer unbuilt and the loader silently
+  skipped the implicit layer. The test now declares
+  `depends : [libvk_layer]`.
+- **Vulkan layer manifest `library_path`.** The literal
+  `"libVK_LAYER_MVGAL.so"` resolved through the system library path, so
+  layer tests exercised the *installed* library instead of the build
+  under test. The template now takes `@MVGAL_VK_LAYER_LIBRARY_PATH@`;
+  the installed manifest keeps the bare soname and a build-tree manifest
+  points at the built library.
+- **Unstable GPU enumeration order.** `readdir()` order is not stable
+  across boots; on the test host it produced Intel, AMD, NVIDIA while
+  the daemon's registry reported NVIDIA, Intel, AMD, so `mvgal
+  list-gpus` printed indices that did not match the commands beside
+  them. Enumeration is now sorted by DRM card number; `mvgal list-gpus`
+  prints the PCI address next to every GPU; `test_gpu_detection`
+  asserts the ordering.
+- **Power-curve cap silently rejected below the driver minimum** (30 W
+  × 30% = 9 W against a 20 W floor) left the GPU at 70 W while the
+  configuration claimed it was capped. Requests are now clamped to the
+  driver-published range (NVML constraints on NVIDIA,
+  `power1_cap_min`/`power1_cap_max` on the DRM drivers). Disabling
+  capping now also restores the driver default — previously only the
+  PSU-budget controller did — and the daemon's JSON power status
+  reports `curve_requested_mw`, `curve_applied_mw`, `curve_clamped`
+  and `curve_unsupported` per GPU.
+- **RPM `%post` stale ICD cleanup.** A leftover `mvgal_icd.json` in
+  `/usr/local/share/vulkan/icd.d` or `/etc/vulkan/icd.d` (in addition
+  to `/usr/share/vulkan/icd.d`) is now removed — a manifest in a
+  loader-scanned directory is loaded by every Vulkan application, and
+  through pressure-vessel by every game inside Steam.
+- **RPM/SBOM plumbing.** The spec no longer embeds a literal `%install`
+  in a comment (rpm parsed it as a real marker); the SBOM audit uses
+  python3 and py3.6-compatible `subprocess` calls and ignores kbuild
+  `.o.d` depfiles; the SRPM tarball prefix and fat LTO objects were
+  fixed in `scripts/mksrpm.sh`/`mvgal-dist.sh`.
 
 ## [0.7.49] - 2026-11-28
 
