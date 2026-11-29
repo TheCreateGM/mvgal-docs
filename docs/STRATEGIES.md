@@ -1,15 +1,15 @@
 ---
 tags: [mvgal, strategies, reference]
 aliases: [Scheduling Strategies, Strategies]
-mvgal_version: "0.7.48"
-mvgal_verified: 2026-11-22
+mvgal_version: "0.7.49"
+mvgal_verified: 2026-11-29
 mvgal_role: reference
 mvgal_order: 10
 ---
 
 # MVGAL Scheduling Strategy Identifiers
 
-> Source metadata is **0.7.48**; the source changelog documents releases through **0.7.48**. These are API/configuration identifiers. A declared strategy does not establish that a supported backend can submit work across GPUs.
+> Source metadata is **0.7.49**; the source changelog documents releases through **0.7.49**. These are API/configuration identifiers. A declared strategy does not establish that a supported backend can submit work across GPUs.
 
 ## Public C identifiers
 
@@ -93,8 +93,10 @@ See [[docs/API|API Reference]] § Custom Splitters for the registration calls.
 
 The v0.7.12 source changelog records that vendor `submit_cs` functions previously returned success without dispatching work. Those functions now return `-EOPNOTSUPP`, and the scheduler no longer marks such work complete. Kernel submission is not advertised as a supported runtime capability. Treat strategies as configuration/API surface until a real workload and device capability test confirms the selected path.
 
-## Daemon partition planning (v0.7.44–v0.7.48)
+## Daemon partition planning (v0.7.44–v0.7.49)
 
 Separate from the public strategy enum, the daemon's scheduler partitions workloads across heterogeneous GPUs (`runtime/daemon/partition_plan.hpp`). Since v0.7.47 the split is weighted by **measured** per-GPU throughput — EWMA-blended samples in elements/ms, fed by real dispatch timings — rather than static heuristic scores, and `projectPartitionMs()`/`projectBestSingleMs()` compare the projected wall-clock time of the partitioned dispatch (slowest chunk plus measured dispatch/IPC/validation overhead) against the best single GPU, falling back to single-device dispatch when pooling projects slower. This was added because the first measured pooled-vs-single benchmark showed the Vulkan path 1.5x–2.8x *slower* pooled when one GPU dominates the backend. The planner is exercised by `test_partition_plan` and the `bench_pooled_vs_single.sh` benchmark; planning correctness is unit-tested, physical execution is bench-validated on the three-vendor host only.
 
 v0.7.48 added **cross-API dispatch** on top of the planner: a workload submitted with `WorkloadApi::AUTO` has each chunk resolved per GPU by the pure, unit-tested `chooseAutoBackend()` to the best-measured-throughput backend that can consume the program form — OpenCL C or OpenCL-environment SPIR-V (`clCreateProgramWithIL`), Vulkan SPIR-V, or CUDA PTX. The resolution is recorded per chunk (`Workload::ChunkInfo.api`, reported in `WORKLOAD_REPORT`); a workload resolving to one GPU falls back to plain single dispatch, and the projected-time auto-fallback applies to AUTO with per-target measured samples. Backends never see `AUTO` — a request reaching one unresolved is rejected. Clients: `mvgal-exec --api auto --partition` and `mvgal-run --auto` with combinable `--kernel`/`--spirv`/`--ptx` forms. Measured on the three-vendor bench (`docs/hardware_logs/2026-11-22/auto_dispatch.log`): chunks resolved to OpenCL (NVIDIA), Vulkan (Intel) and OpenCL (AMD), pooled result matching the single-GPU reference exactly.
+
+v0.7.49 added the **device-side reduction** contract on top of dispatch: a workload submitted as `AUTO_REDUCE_SUM` runs a two-phase tree reduction natively on OpenCL (`opencl_reduce_kernel`), Vulkan (`vulkan_reduce_compute`, GLSL compiled to SPIR-V with 12-byte push constants — its earlier all-zero result traced to a missing inter-dispatch barrier) and CUDA (`cuda_reduce_kernel`, hand-written PTX). Each backend validates the CPU-side total per chunk (`reduce_dispatch` ctest, `docs/hardware_logs/2026-11-28/reduce.log`). The same release's `mvgal-microbench` tool and `microbench_matrix` ctest measure/gate the cross-GPU transfer paths the planner's results depend on.

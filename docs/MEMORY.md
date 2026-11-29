@@ -1,17 +1,17 @@
 ---
 tags: [mvgal, memory, reference]
 aliases: [Memory Management, Memory]
-mvgal_version: "0.7.48"
-mvgal_verified: 2026-11-22
+mvgal_version: "0.7.49"
+mvgal_verified: 2026-11-29
 mvgal_role: reference
 mvgal_order: 9
 ---
 
 # MVGAL Memory Management
 
-> **Implementation status:** Source metadata is 0.7.48. The source changelog documents through 0.7.48. Treat design/API descriptions as available only where the relevant code path and runtime capability are verified; unsupported kernel submission and VRAM allocation return `-EOPNOTSUPP`.
+> **Implementation status:** Source metadata is 0.7.49. The source changelog documents through 0.7.49. Treat design/API descriptions as available only where the relevant code path and runtime capability are verified; unsupported kernel submission and VRAM allocation return `-EOPNOTSUPP`.
 
-**Source version:** 0.7.48 | **Updated:** November 2026
+**Source version:** 0.7.49 | **Updated:** November 2026
 
 ---
 
@@ -123,7 +123,8 @@ This one *does* use vendor identity and PCIe topology rather than NUMA node.
 
 ### Bandwidth
 
-The following figures are **order-of-magnitude reference values for PCIe 4.0 x16, not measurements produced by this project.** MVGAL ships no benchmark that measures any of these paths end-to-end.
+> [!note] Since v0.7.49 there is a real microbenchmark
+> `tools/mvgal-microbench.c` measures the actual transfer paths end-to-end and `microbench_matrix` gates integrity (not throughput). First measured numbers on the three-vendor bench (2026-11-28, source `docs/BENCHMARKS.md`): `cpu-staged` copies 10.6–12.6 GiB/s, `dmabuf-pair` copies 4.4–5.3 GiB/s on the two measured-PASS AMD-exporter pairs, 64 B latency 3.9–8.6 µs, userspace fence round trip 61 ns. Those are the only measured figures; the order-of-magnitude PCIe 4.0 x16 ceilings below remain reference values, not project measurements.
 
 | Path | Typical ceiling |
 |------|-----------------|
@@ -293,6 +294,15 @@ DMA-BUF import reports success only when the kernel ioctl succeeded,
 `canUseDmaBuf()` requires an open kernel device, staging copies fail
 honestly when no target mapping exists, and `freeMemory()` sums probed free
 VRAM instead of returning zero.
+
+v0.7.49 hardened the library-side copy itself: `mvgal_dmabuf_copy_gpu_to_gpu()`
+had two corruption bugs the microbenchmark's integrity hash exposed — the
+splice loop never seeked the destination fd and treated a **partial** transfer
+as success (leaving a stale destination tail), and `sendfile` likewise stopped
+on any progress. Both now require full-size completion and fall back to the
+staged CPU copy otherwise; `microbench_matrix` gates the fix. The release also
+added the eleven previously declared-but-unbuilt `mvgal_coherency_*` userspace
+functions to the CMake and Meson builds (`test_coherency`, `test_power_api`).
 
 > [!warning] `DRM_IOCTL_PRIME_*` is not what MVGAL uses
 > The previous revision stated that "the kernel module uses `DRM_IOCTL_PRIME_HANDLE_TO_FD` and `DRM_IOCTL_PRIME_FD_TO_HANDLE` to export/import DMA-BUF objects between vendor DRM drivers." **Those two ioctls appear nowhere in the source** — only in Markdown. MVGAL calls each vendor driver's own `ops->export_dmabuf` / `ops->import_dmabuf` and wraps the result in its own `dma_buf_ops`.

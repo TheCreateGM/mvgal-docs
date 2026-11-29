@@ -1,8 +1,8 @@
 ---
 tags: [mvgal, changelog, reference]
 aliases: [Changelog, Release Notes]
-mvgal_version: "0.7.48"
-mvgal_verified: 2026-11-22
+mvgal_version: "0.7.49"
+mvgal_verified: 2026-11-29
 mvgal_role: reference
 mvgal_order: 13
 ---
@@ -15,6 +15,161 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [0.7.49] - 2026-11-28
+
+Verification-and-correctness release: real-hardware microbenchmarks and a
+Proton smoke test were added, the language bindings were brought to a
+verified state (Ruby and Java ported to the JSON protocol, a pure-JS Node
+client), `find_package(MVGAL)` / Conan 2 / Bazel bzlmod consumers are
+supported, and a DMA-BUF GPU→GPU copy corruption found by the new
+microbenchmark was fixed.
+
+### Added
+
+- **Multi-GPU microbenchmarks (`mvgal-microbench`).** Measures cross-GPU
+  bandwidth, latency and fence sync over the library's own transfer paths,
+  labelling each row's transport (`dmabuf-pair` vs `cpu-staged`) and gating
+  on data-integrity hashes, never on throughput. ctest `microbench_matrix`;
+  first real numbers in the source's `docs/BENCHMARKS.md` (RX 6400 → RTX
+  3050/A380 on the measured PASS DMA-BUF pairs at 4.4–5.3 GiB/s kernel
+  splice; host-staged fallbacks 10–12 GiB/s; 61 ns fence round trip).
+- **CUDA compute smoke.** ctest `cuda_compute_smoke` compiles a real
+  nvcc-built 1M-element vector add, runs it under
+  `LD_PRELOAD=libmvgal_cuda.so`, and CPU-verifies the GPU results while
+  asserting the wrapper reports the honest native device count. PASS on the
+  RTX 3050 (CUDA 13.2, driver 620.73.04); self-skips without nvcc/libcuda.
+- **`find_package(MVGAL)` consumer support.** `mvgal_core` is installed and
+  exported as `MVGAL::mvgal_core` with package config/version files
+  (`cmake/MVGALConfig.cmake.in`), verified with a downstream CMake project.
+  Environment-variable layering was extended: `MVGAL_THERMAL_AWARE`,
+  `MVGAL_POWER_AWARE` and `MVGAL_REPLICATE_THRESHOLD` (K/M/G suffixes) now
+  override config files in the C library (`mvgal_config_load*` *and*
+  `mvgal_config_init`); the C load balancer gained a real power-headroom
+  penalty on the previously inert `power_aware` flag; and the daemon's
+  `scoreGpu` gates its thermal penalty on `MVGAL_THERMAL_AWARE` and applies
+  a new hwmon/NVML-backed power factor (`GpuCapabilities.tdpWatts` from
+  `power1_max`, µW/mW unit-normalised per driver convention).
+- **`docs/CONFIGURATION.md` rewritten** as the complete reference: every one
+  of the ~70 `MVGAL_*` environment variables actually read by the code
+  (activation, strategies, per-backend trios, daemon/IPC, paths,
+  sandboxing, CCL, diagnostics), both `[mvgal.conf]` parser scopes
+  (`[core]`/`[power]` for mvgald vs the C config sections), precedence
+  rules, and explicit "written-but-not-read" honesty notes for
+  `MVGAL_ENABLED`/`MVGAL_GPUS`/`MVGAL_LOW_LATENCY`/`ENABLE_MVGAL`.
+- **Conan 2 recipe and Bazel bzlmod integration.** `conanfile.py`
+  (`conan create` verified end-to-end, including a CMakeDeps consumer
+  project) and `MODULE.bazel` + `BUILD.bazel` + `.bazelrc` (`bazel build
+  //:mvgal` verified with bazel 9.3.3 via rules_foreign_cc). Hunter
+  consumers use the same exported CMake config; no fake ports were added.
+- **Python CI/diagnostics driver `scripts/mvgal_ci.py`** (stdlib only):
+  `report` collects host/kernel-module/daemon/GPU facts to JSON, `test`
+  builds, runs ctest and serially retries load-flaky tests (distinguishes
+  a proton_smoke timeout under `-j$(nproc)` from a real regression).
+  Referenced from `docs/BUILDING.md`.
+- **32-bit library build verified.** `cmake -DCMAKE_C_FLAGS=-m32` builds
+  `libmvgal_core.a` and a 32-bit consumer links and runs (`-m32` fallout in
+  `coherency.c` fixed: unconditional `__builtin_ia32_clflush` replaced by a
+  CPUID-gated `clflush` with a barrier fallback; `mvgal_core` no longer
+  gated behind `MVGAL_BUILD_API` so daemon-less/32-bit builds exist).
+- **Language-binding smoke test and binding repairs.** ctest
+  `bindings_smoke` starts mvgald on an isolated socket and runs each
+  binding's own client: python, go and rust pass; **ruby and java were
+  ported** from a 16-byte `MVGA` binary framing the daemon never
+  implemented to the JSON control protocol, and a **pure-JS Node client**
+  (`bindings/nodejs/mvgal.js`) replaced the unbuildable napi addon as the
+  package entry point — all three verified live. The seven bindings still
+  on legacy framing are listed as non-functional in the new
+  `bindings/README.md` (6 pass / 0 fail / 8 skip on the validation host).
+  Two transport bugs fixed en route: ruby `SO_RCVTIMEO` timeval packing
+  (EINVAL) and node's response reader breaking on the daemon's post-reply
+  telemetry stream.
+- **`mvgal-caps` display-ownership detection.** Every device now reports
+  `display: active|inactive|unknown` with sysfs evidence (`boot_vga`,
+  connector `status`) in `display_detail` — a tri-state, never a guess.
+  Fixture-tested in `test_caps_scan`/`test_caps_json_valid` and verified
+  live (AMD HDMI-active, NVIDIA/Intel inactive).
+- **Steam/Proton smoke test (spec section 12).** ctest `proton_smoke`
+  builds a Win32 Vulkan compute app (MinGW, 64-bit and 32-bit), runs it
+  under the installed Proton Experimental runtime and asserts layer
+  discovery and interception inside the game process, CPU-verified
+  compute dispatch on every vendor device the winevulkan host exposes,
+  NTSYNC coexistence and the WoW64 32-bit path, plus a layer-disabled
+  control run. All 8 sub-checks pass on the three-vendor host (Proton
+  Experimental, `ntsync: up and running`, kernel 7.3.6).
+- **Device-side reduction (`AUTO_REDUCE_SUM`).** A two-phase tree
+  reduction (64-wide workgroups, local-memory tree, ping-pong partials)
+  runs natively on OpenCL, Vulkan (GLSL→SPIR-V, 12-byte push constants) and
+  CUDA (hand-written PTX); the scheduler validates each backend total
+  against a CPU reduction (tolerance 1e-3) and, for `api=AUTO`, compares
+  pooled partitioning against a best-single-GPU run before committing.
+  ctest `reduce_dispatch`; logs in `docs/hardware_logs/2026-11-28/`.
+- **`MVGAL_VULKAN_VALIDATE=1`** enables the Khronos validation layers on
+  the daemon's direct Vulkan execution backend.
+
+### Fixed
+
+- **DMA-BUF GPU→GPU copy data corruption** (found by `mvgal-microbench`):
+  `mvgal_dmabuf_copy_gpu_to_gpu()` never seeked the destination fd in the
+  splice loop and returned `MVGAL_SUCCESS` whenever *any* byte had moved,
+  so short transfers silently left destination tails stale; the sendfile
+  path likewise treated partial progress as completion. Both loops now
+  advance both fds to the requested offsets, must transfer exactly `size`
+  bytes, and otherwise fall through to the staged CPU copy. Regression
+  gate: ctest `microbench_matrix` (integrity hashes over 32 MiB buffers on
+  every ordered GPU pair).
+- The Vulkan reduce path returned 0 on all three vendor drivers:
+  inter-dispatch storage dependencies inside one command buffer are not
+  implicit, so a `vkCmdPipelineBarrier` (shaderWrite→shaderRead,
+  compute→compute) now separates every reduce dispatch stage.
+- The NVIDIA execution path crashed in `vkUpdateDescriptorSets`
+  (`libnvidia-glcore`) because reduce descriptor writes left
+  `dstArrayElement`/`pNext` uninitialized; all write sites are now fully
+  zero-initialized.
+- Fixed a `clReleaseEvent` use-after-free in the OpenCL reduce execution
+  and a `VkDescriptorSetAllocateInfo.pSetLayouts` pointer-vs-array
+  descriptor-layout validation error in the Vulkan path.
+- Kernel UAPI: `MVGAL_IOC_GET_CAPS` never published `p2p_matrix` (every
+  pair read NONE, including the self-connectivity diagonal). The handler
+  now converts the internal detection matrix into the UAPI byte encoding
+  and same-GPU pairs report `MVGAL_UAPI_P2P_P2P`; verified live —
+  `test_p2p_matrix` went from skip to pass, 3 GPUs, full matrix. Note for
+  module installs: `xz -cf`-compressed `.ko.xz` files failed kernel-side
+  decompression (`decompression failed with status 6`) on the Fedora
+  kernel; the uncompressed `.ko` loads fine.
+- `mvgal-exec` printed the hardcoded op name `ref_kernel` for every
+  workload; it now reports the resolved contract op.
+- Added the missing coherency implementation to CMake and Meson. Eleven
+  `mvgal_coherency_*` functions were declared but absent from every
+  library; the domain registry no longer leaks, and semaphore/destroy
+  races are fixed.
+- Implemented `mvgal_power_curve_set_profile` and `mvgal_psu_get_status`,
+  and validated PSU capacity and margin bounds.
+- Removed `src/userspace/power/power_curve.c`, which duplicated the power
+  API and wrote sysfs while bypassing the initialized power manager. The
+  PSU efficiency model moved into `power_manager.c`.
+- DXVK and VKD3D bridges now fail when `dlopen` fails instead of returning
+  a fabricated success.
+- Fixed all remaining Clang userspace warnings, including format
+  attributes and alignment-unsafe ELF casts; GCC and Clang builds now
+  report zero compiler warnings.
+- Fixed a default configure silently omitting three Vulkan integration
+  tests: `WITH_VULKAN` was tested but never declared, so it defaulted to
+  false even when Vulkan was detected. It now defaults to the detected
+  support while an explicit `-DWITH_VULKAN=OFF` still disables those
+  tests.
+
+### Changed
+
+- Aligned Meson, packaging trees, kernel NTSYNC string, bindings, REST
+  server and Gentoo ebuild on version 0.7.49.
+- Removed five tracked prebuilt ELF binaries; they are now built from
+  source and ignored by git.
+- Replaced emoji status markers with words throughout authored tracked
+  text and rewrote `docs/INDEX.md` around the current status documents.
+  Vendored upstream sources remain byte-identical.
+- Added `test_coherency` (102 assertions) and `test_power_api` (42
+  assertions).
 
 ## [0.7.48] - 2026-11-22
 

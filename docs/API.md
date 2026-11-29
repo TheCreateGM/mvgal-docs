@@ -1,17 +1,17 @@
 ---
 tags: [mvgal, api, reference]
 aliases: [API Reference, API]
-mvgal_version: "0.7.48"
-mvgal_verified: 2026-11-22
+mvgal_version: "0.7.49"
+mvgal_verified: 2026-11-29
 mvgal_role: reference
 mvgal_order: 8
 ---
 
 # MVGAL Public API Reference
 
-> **Implementation status:** Source metadata is 0.7.48. The source changelog documents through 0.7.48. Treat design/API descriptions as available only where the relevant code path and runtime capability are verified; unsupported kernel submission and VRAM allocation return `-EOPNOTSUPP`.
+> **Implementation status:** Source metadata is 0.7.49. The source changelog documents through 0.7.49. Treat design/API descriptions as available only where the relevant code path and runtime capability are verified; unsupported kernel submission and VRAM allocation return `-EOPNOTSUPP`.
 
-**Source version:** 0.7.48 | **Header:** `#include <mvgal/mvgal.h>`
+**Source version:** 0.7.49 | **Header:** `#include <mvgal/mvgal.h>`
 
 ---
 
@@ -302,11 +302,37 @@ mvgal_error_t mvgal_memory_get_stats(mvgal_context_t ctx, mvgal_memory_stats_t *
 
 ## Power Management API (`mvgal_power.h`)
 
+The header declares the full surface; as of v0.7.49 the previously stubbed
+entries are implemented. The power-monitor and curve/PSU functions live in
+`src/userspace/power/power_manager.c` (the duplicate `power_curve.c` was
+removed in v0.7.49):
+
 ```c
 mvgal_error_t mvgal_power_get_state(mvgal_gpu_index_t gpu, mvgal_power_state_t *state);
 mvgal_error_t mvgal_power_get_temperature(mvgal_gpu_index_t gpu, int32_t *temperature_c);
 mvgal_error_t mvgal_power_get_metrics(mvgal_gpu_index_t gpu, mvgal_power_metrics_t *metrics);
+
+/* Power monitor (mvgal_pm_*) */
+mvgal_error_t mvgal_pm_set_gpu_state(uint32_t gpu_index, mvgal_power_state_t state);
+mvgal_error_t mvgal_pm_get_gpu_state(uint32_t gpu_index, mvgal_power_state_t *state);
+const char   *mvgal_pm_state_to_string(mvgal_power_state_t state);
+
+/* Power curves and PSU (implemented since v0.7.49) */
+mvgal_error_t mvgal_power_curve_update(uint32_t gpu_index, ...);
+mvgal_error_t mvgal_power_curve_get_info(uint32_t gpu_index,
+                                          mvgal_power_curve_state_t *info_out);
+float         mvgal_power_curve_optimize_psu(float total_psu_watts, ...);
+mvgal_error_t mvgal_power_curve_apply_psu_optimization(uint32_t gpu_count, ...);
+mvgal_error_t mvgal_power_curve_set_gaming_profile(uint32_t gpu_index, ...);
+mvgal_error_t mvgal_power_curve_set_rendering_profile(uint32_t gpu_index, ...);
+mvgal_error_t mvgal_psu_get_status(mvgal_psu_status_t *status);
+mvgal_error_t mvgal_power_curve_set_profile(uint32_t gpu_index,
+                                             mvgal_power_profile_t profile);
 ```
+
+`mvgal_power_curve_set_profile()` and `mvgal_psu_get_status()` were declared
+but unimplemented until v0.7.49 (`test_power_api`, 42 assertions covers the
+curve/PSU surface). PSU capacity and margin bounds are validated.
 
 ---
 

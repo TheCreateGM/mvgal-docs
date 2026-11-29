@@ -1,27 +1,27 @@
 ---
 tags: [mvgal, power, reference]
 aliases: [Power Management, Power]
-mvgal_version: "0.7.48"
-mvgal_verified: 2026-11-22
+mvgal_version: "0.7.49"
+mvgal_verified: 2026-11-29
 mvgal_role: reference
 mvgal_order: 11
 ---
 
 # MVGAL Power Management
 
-> Source metadata is **0.7.48**; the source changelog documents releases through **0.7.48**. Power operations are vendor- and capability-dependent. Do not assume that a compiled adapter can control clocks, power limits, fans, or idle states. Every control surface added in 0.7.48 reports the outcome the hardware gave — see "Control outcomes" below.
+> Source metadata is **0.7.49**; the source changelog documents releases through **0.7.49**. Power operations are vendor- and capability-dependent. Do not assume that a compiled adapter can control clocks, power limits, fans, or idle states. Every control surface added in 0.7.48 reports the outcome the hardware gave — see "Control outcomes" below.
 
 ## What the source provides
 
-Power management exists at three layers. As of 0.7.48 the daemon control loops — including fan control, voltage offsets, PCI runtime-PM parking and the PSU power-budget controller — are wired to runtime, CLI, IPC and config; kernel DVFS/thermal periodic work remains armed but not queued:
+Power management exists at three layers. As of 0.7.49 the daemon control loops — including fan control, voltage offsets, PCI runtime-PM parking and the PSU power-budget controller — are wired to runtime, CLI, IPC and config; kernel DVFS/thermal periodic work remains armed but not queued:
 
 1. **Kernel module** (`kernel/mvgal_power.c`, `kernel/mvgal_power.h`): per-GPU DVFS policy structures and a frequency-limit control function, thermal state tracking with a continuous throttle calculation, a power budget registry with PSU headroom configuration, and the idle gate. Initialized per GPU from `mvgal_device.c` (dvfs init, thermal init, budget register) and at module load from `mvgal_core.c`; `mvgal_init()` now also initialises the memory manager, scheduler and synchronisation primitives (0.7.48 NULL-dereference fix).
 2. **Runtime daemon** (`runtime/daemon/power_manager.cpp`): a four-state idle machine (ACTIVE → SUSTAINED → IDLE → PARK), five-tier thermal classification, fan-curve interpolation and manual fan control, power-curve → clock-ceiling computation, PSU headroom tracking **and** the system-wide PSU power-budget allocator, voltage-offset control, and PCI runtime-PM parking. Runs in the daemon main loop (`daemon.cpp` calls `processEvents()` each iteration).
-3. **Userspace power library** (`src/userspace/power/`): `power_curve.c` (curve math, PSU efficiency table, per-vendor power-profile helpers) and `power_manager.c` (park/unpark, suspend/resume, thermal check, power monitor thread). Note: `power_curve.c` and `power_manager.c` define nine duplicated `mvgal_power_curve_*`/`mvgal_psu_*` symbols; the `power_curve.c` copies are now `weak` so `power_manager.c` wins (which implementation should be authoritative remains a maintainer decision).
+3. **Userspace power library** (`src/userspace/power/`): `power_manager.c` only — it provides park/unpark, suspend/resume, thermal check, the power monitor thread, the PSU efficiency model, and the `mvgal_power_curve_*`/`mvgal_psu_*` API surface. Until v0.7.49 a second file, `power_curve.c`, duplicated nine of those symbols and wrote sysfs while bypassing the initialized power manager; it was removed, and `mvgal_power_curve_set_profile()` and `mvgal_psu_get_status()` — previously declared but unimplemented — now work (`test_power_api`, 42 assertions).
 
 ### Wiring status (read this first)
 
-Honest state of each control path as of 0.7.48:
+Honest state of each control path as of 0.7.49:
 
 | Path | Status |
 |------|--------|
@@ -52,6 +52,8 @@ Every fan/voltage/parking request returns one of six outcomes, printed by the CL
 ### Telemetry and control return values
 
 Since v0.7.46 the daemon reports what it actually has. When a GPU exposes neither an NVML handle nor a readable hwmon node, `readTemperature()`, `readPowerDraw()`, and `readFanSpeed()` report failure instead of a substitute value (they previously returned fabricated 50 °C, 100 W, and 0 RPM), and the caller keeps its last known reading. `writePowerLimit()`, `writeFanSpeed()`, and `writeFrequency()` return false when no vendor interface accepted the request, so callers no longer record a value the GPU never received. No fixed wattage is written on a power state change: NVML exposes no per-state power mode and no per-GPU TDP is probed, so the idle state machine records the transition without applying an invented power limit.
+
+Since v0.7.49 the scheduler's power awareness is real on both sides: the C library's `power_aware` flag now applies an actual power-headroom penalty (it was previously inert), gated by `MVGAL_POWER_AWARE` which — like `MVGAL_THERMAL_AWARE` — overrides the config file after parsing. The daemon's `scoreGpu` gates its thermal penalty on `MVGAL_THERMAL_AWARE` and applies a power factor backed by `GpuCapabilities.tdpWatts`, populated from hwmon `power1_max` (or NVML) with µW/mW units normalised per driver convention — so a card that reports no TDP contributes no power penalty rather than a fabricated one.
 
 In 0.7.12 the changelog notes that DPM capability is no longer inferred from vendor family and requires the relevant sysfs node to exist. Operations without a verified backend report unsupported or record state without claiming that hardware changed.
 

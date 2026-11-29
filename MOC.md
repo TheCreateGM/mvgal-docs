@@ -2,8 +2,8 @@
 tags: [mvgal, moc, index]
 aliases: [MOC, Documentation Index, Home]
 cssclasses: [moc]
-mvgal_version: "0.7.48"
-mvgal_verified: 2026-11-22
+mvgal_version: "0.7.49"
+mvgal_verified: 2026-11-29
 mvgal_role: index
 ---
 
@@ -11,8 +11,8 @@ mvgal_role: index
 
 > [!info] Source version
 > **MVGAL** — Multi-Vendor GPU Aggregation Layer for Linux.
-> Source version **0.7.48**; the source changelog documents releases through **0.7.48**.
-> Core architecture and status pages were reconciled against the source tree on **2026-11-22**.
+> Source version **0.7.49**; the source changelog documents releases through **0.7.49**.
+> Core architecture and status pages were reconciled against the source tree on **2026-11-29**.
 
 Cross-vendor GPU discovery and integration components for Linux; operational support is capability-dependent.
 
@@ -23,7 +23,7 @@ Cross-vendor GPU discovery and integration components for Linux; operational sup
 | [[docs/QUICKSTART\|Quick Start]] | Get MVGAL running in 5 minutes |
 | [[docs/INSTALL\|Installation]] | Full installation guide (COPR, Secure Boot, config) |
 | [[docs/SECURE_BOOT\|Secure Boot & MOK]] | MOK enrollment for Secure Boot systems |
-| [[docs/CHANGELOG\|Changelog]] | Release history through v0.7.48 |
+| [[docs/CHANGELOG\|Changelog]] | Release history through v0.7.49 |
 | [[docs/STATUS\|Project Status]] | What is verified, and what is not |
 
 ## 📖 Reference
@@ -41,6 +41,21 @@ Cross-vendor GPU discovery and integration components for Linux; operational sup
 | [[docs/BUILD\|Build Guide]] | Build from source (CMake, Meson, Cargo, DKMS) |
 | [[docs/TROUBLESHOOTING\|Troubleshooting]] | Common issues and fixes |
 | [[docs/STEAM_INTEGRATION\|Steam/Proton]] | Steam integration, and what is dormant |
+
+## 🔍 What's New in 0.7.49
+
+> [!tip]
+> The summary below follows the source changelog. For full details see [[docs/CHANGELOG|Changelog]].
+
+**v0.7.49 is a verification-and-correctness release on the three-vendor bench.** The new `mvgal-microbench` tool measures real cross-GPU bandwidth, latency and fence sync over the library's transfer paths — and it is what exposed a DMA-BUF GPU→GPU copy corruption (short splice transfers reported success, leaving stale destination tails; both loops now transfer exactly `size` bytes or fall back to staged copy). First measured numbers are in the source's `docs/BENCHMARKS.md`: 4.4–5.3 GiB/s on the measured-PASS DMA-BUF pairs, 10–12 GiB/s host-staged, 61 ns fence round trip.
+
+**The bindings are verified now.** `bindings_smoke` runs each binding's own client against a live daemon: python, go and rust pass; **ruby and java were ported** from the never-implemented `MVGA` framing to the `'MVGJ'` JSON protocol, and Node.js got a pure-JS client (`bindings/nodejs/mvgal.js`) — all verified live. The seven bindings still on legacy framing are honestly marked non-functional in the new `bindings/README.md`. `mvgal-caps` gained `display: active|inactive|unknown` per device with sysfs evidence.
+
+**Consumer packaging and config truth landed.** `find_package(MVGAL)` exports `MVGAL::mvgal_core` (verified with a downstream CMake project); Conan 2 (`conan create` verified) and Bazel bzlmod (`bazel build //:mvgal`, bazel 9.3.3) integrations are checked in; the 32-bit library build is verified; `scripts/mvgal_ci.py` provides stdlib-only `report`/`test` CI drivers; and `docs/CONFIGURATION.md` was rewritten as the reference for all ~70 `MVGAL_*` variables actually read — `MVGAL_THERMAL_AWARE`, `MVGAL_POWER_AWARE` and `MVGAL_REPLICATE_THRESHOLD` now genuinely override config files, the C load balancer's `power_aware` flag has a real penalty, and the daemon's `scoreGpu` gained an NVML/hwmon-backed power factor.
+
+**New hardware-facing tests:** ctest `proton_smoke` builds a Win32 Vulkan compute app (MinGW, 64- and 32-bit) and runs it under Proton Experimental — layer interception, CPU-verified dispatch on all three vendors, NTSYNC coexistence and the WoW64 path all pass (8/8 sub-checks); `cuda_compute_smoke` verifies the CUDA LD_PRELOAD wrapper against a real nvcc binary; and the `AUTO_REDUCE_SUM` contract runs device-side tree reductions on OpenCL/Vulkan/CUDA with CPU-validated totals.
+
+**Correctness fixes:** kernel `MVGAL_IOC_GET_CAPS` now publishes `p2p_matrix` (previously all NONE); Vulkan reduce gained the missing inter-dispatch barrier; NVIDIA descriptor writes are zero-initialized (fixes a `vkUpdateDescriptorSets` crash); `clReleaseEvent` use-after-free and a Vulkan layout-validation error fixed; eleven declared-but-unbuilt `mvgal_coherency_*` functions now exist in CMake/Meson; `mvgal_power_curve_set_profile`/`mvgal_psu_get_status` implemented and `power_curve.c` (which bypassed the power manager) removed; DXVK/VKD3D bridges fail honestly on `dlopen` failure; `WITH_VULKAN` defaults correctly; `mvgal-exec` reports the resolved op. GCC/Clang builds are warning-free.
 
 ## 🔍 What's New in 0.7.48
 
@@ -272,8 +287,8 @@ boundaries.
 
 ## ⚠️ Read Before Relying on a Feature
 
-The following implementation limits were checked against the 0.7.48 source
-tree on **2026-11-22**. Build presence and API declarations do not prove device
+The following implementation limits were checked against the 0.7.49 source
+tree on **2026-11-29**. Build presence and API declarations do not prove device
 execution support.
 
 | Area | Current boundary | Page |

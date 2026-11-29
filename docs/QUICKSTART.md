@@ -1,19 +1,19 @@
 ---
 tags: [mvgal, quickstart, guide]
 aliases: [Quick Start, Quickstart]
-mvgal_version: "0.7.48"
-mvgal_verified: 2026-11-22
+mvgal_version: "0.7.49"
+mvgal_verified: 2026-11-29
 mvgal_role: guide
 mvgal_order: 1
 ---
 
 # MVGAL Quick Start
 
-> Source metadata is **0.7.48**; the source changelog documents releases through **0.7.48**. GPU discovery and API availability do not imply cross-vendor workload execution. Unsupported kernel submission and VRAM allocation paths return `-EOPNOTSUPP`.
+> Source metadata is **0.7.49**; the source changelog documents releases through **0.7.49**. GPU discovery and API availability do not imply cross-vendor workload execution. Unsupported kernel submission and VRAM allocation paths return `-EOPNOTSUPP`.
 
 ## 1. Inspect the package or build
 
-The documentation workspace contains **0.7.47** package artifacts in RPM, DEB, AppImage and tarball formats — built before the 0.7.48 release bump, so they do not include the 0.7.48 control surfaces or the JSON protocol. Inspect package metadata and signatures before installation; see [`package/README.md`](https://github.com/TheCreateGM/mvgal-docs/blob/main/package/README.md) for the current inventory. Package availability through remote repositories varies. For source builds, follow the [Build Guide](BUILD.md).
+The documentation workspace contains **0.7.49** package artifacts in RPM, DEB, AppImage and tarball formats. Inspect package metadata and signatures before installation; see [`package/README.md`](../package/README.md) for the current inventory. Package availability through remote repositories varies. For source builds, follow the [Build Guide](BUILD.md). Since v0.7.49, `mvgal-microbench` (built by the source tree's ctest suite) measures real cross-GPU transfer bandwidth, latency and fence round-trip — first measured numbers are in the source's `docs/BENCHMARKS.md`.
 
 > [!note]
 > On RPM distributions, check the module package metadata and kernel version before choosing prebuilt modules or DKMS. Secure Boot and kernel-header requirements are covered in [Secure Boot](SECURE_BOOT.md).

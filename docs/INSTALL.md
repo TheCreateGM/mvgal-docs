@@ -1,17 +1,17 @@
 ---
 tags: [mvgal, install, guide]
 aliases: [Installation, Install]
-mvgal_version: "0.7.48"
-mvgal_verified: 2026-11-22
+mvgal_version: "0.7.49"
+mvgal_verified: 2026-11-29
 mvgal_role: guide
 mvgal_order: 2
 ---
 
 # MVGAL Installation Guide
 
-> **Implementation status:** Source metadata is 0.7.48. The source changelog documents through 0.7.48. Treat design/API descriptions as available only where the relevant code path and runtime capability are verified; unsupported kernel submission and VRAM allocation return `-EOPNOTSUPP`.
+> **Implementation status:** Source metadata is 0.7.49. The source changelog documents through 0.7.49. Treat design/API descriptions as available only where the relevant code path and runtime capability are verified; unsupported kernel submission and VRAM allocation return `-EOPNOTSUPP`.
 
-**Source version:** 0.7.48 | **Updated:** November 2026
+**Source version:** 0.7.49 | **Updated:** November 2026
 
 ---
 
@@ -279,6 +279,8 @@ Only `single` is a pass-through safe default. Use `afr`, `sfr`, or `hybrid` only
 `mvgal-compat` reports `COMPAT_SUPPORTED` for the application. See [STRATEGIES.md](STRATEGIES.md).
 
 > **Note on `[ai_scheduler] model_path`:** no package creates `/etc/mvgal/models/`. Since v0.7.14 `mvgal_ai_model_load()` validates the path with `stat()` and returns `NULL` with a diagnostic naming what it found, instead of returning a valid handle for any non-empty string. The daemon reads `$MVGAL_AI_MODEL` if set, otherwise this value, once at startup, and logs plainly that its distribution logic is a built-in heuristic rather than ONNX Runtime inference.
+
+The `MVGAL_*` environment variables are a second configuration layer on top of this file — since v0.7.49 `MVGAL_THERMAL_AWARE`, `MVGAL_POWER_AWARE` and `MVGAL_REPLICATE_THRESHOLD` (K/M/G suffixes) genuinely override parsed config values. The source tree's `docs/CONFIGURATION.md` is the reference for all ~70 variables actually read.
 
 Edit with:
 

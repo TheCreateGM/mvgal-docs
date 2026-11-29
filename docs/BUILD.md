@@ -1,15 +1,15 @@
 ---
 tags: [mvgal, build, guide]
 aliases: [Build Guide, Building, Compile]
-mvgal_version: "0.7.48"
-mvgal_verified: 2026-11-22
+mvgal_version: "0.7.49"
+mvgal_verified: 2026-11-29
 mvgal_role: guide
 mvgal_order: 14
 ---
 
 # MVGAL Build Guide
 
-> Source metadata is **0.7.48**; the source changelog documents releases through **0.7.48**. This guide reflects the checked-in CMake, Meson, and Cargo manifests. A successful build does not mean all hardware operations are supported.
+> Source metadata is **0.7.49**; the source changelog documents releases through **0.7.49**. This guide reflects the checked-in CMake, Meson, Bazel, Conan, and Cargo manifests. A successful build does not mean all hardware operations are supported.
 
 ## Requirements
 
@@ -41,7 +41,17 @@ The top-level options include:
 | `MVGAL_BUILD_UI` | OFF | UI dashboard |
 | `MVGAL_ENABLE_SPIRV_OPT` | OFF | SPIR-V optimization dependencies |
 
-Optional Vulkan, OpenCL, Qt, and other targets depend on development headers and libraries. Read configure output to confirm which targets were enabled. The top-level project also defines `MVGAL_ENABLE_FULL_STACK` and `MVGAL_BUILD_FULL_STACK`; these options do not certify the backends' hardware capabilities.
+Optional Vulkan, OpenCL, Qt, and other targets depend on development headers and libraries. Read configure output to confirm which targets were enabled. The top-level project also defines `MVGAL_ENABLE_FULL_STACK` and `MVGAL_BUILD_FULL_STACK`; these options do not certify the backends' hardware capabilities. `WITH_VULKAN` now defaults to the detected Vulkan support (v0.7.49) — previously it was tested but never declared, so a default configure silently omitted three Vulkan integration tests; an explicit `-DWITH_VULKAN=OFF` still disables them.
+
+`mvgal_core` is installed as an exported CMake package: consumers can use `find_package(MVGAL)` and link `MVGAL::mvgal_core` (config files generated from `cmake/MVGALConfig.cmake.in`; verified with a downstream project in v0.7.49).
+
+A 32-bit library build is verified: `cmake -DCMAKE_C_FLAGS=-m32` builds `libmvgal_core.a` and a 32-bit consumer links and runs. `mvgal_core` is not gated behind `MVGAL_BUILD_API`, so daemon-less and 32-bit builds exist; `coherency.c` uses a CPUID-gated `clflush` with a barrier fallback instead of an unconditional `__builtin_ia32_clflush`.
+
+## Bazel and Conan
+
+The repository is a Bazel bzlmod module (`MODULE.bazel`, `BUILD.bazel`, `.bazelrc`): `bazel build //:mvgal` builds the C library through `rules_foreign_cc` (verified with bazel 9.3.3 in v0.7.49).
+
+`conanfile.py` is a Conan 2 recipe; `conan create` was verified end-to-end including a CMakeDeps consumer project. Hunter consumers use the same exported CMake config; no fake ports were added.
 
 ## Meson build
 
@@ -114,14 +124,15 @@ the chroot probe.
 ### Distribution matrix
 
 COPR build **#11261576** (0.7.39) is green on **all 60 chroots** in the
-project. The latest packaged release, **0.7.47**, was built the same way
+project. Release **0.7.47** was built the same way
 (`scripts/mksrpm.sh` verified all version sources agree; the SRPM
 `mvgal-0.7.47-1.fc45.src.rpm` built clean) and COPR build **11371436**
 succeeded (the 0.7.46 SRPM built cleanly as well, with COPR build
-**11324792** green on all 60 enabled chroots). The `mvgal-packages`
-Jenkins job produced the multi-format artifacts for 0.7.47 (build #36).
-Source release **0.7.48** (2026-11-22) has no packaged artifacts in this
-checkout yet — the `package/` directory still holds the 0.7.47 set. The chroot list
+**11324792** green on all 60 enabled chroots). A later `mvgal-packages`
+Jenkins run produced the multi-format artifacts for **0.7.49**, and the
+`package/` directory in this checkout now holds that artifact set (RPM,
+DEB, AppImage, tar.zst, Flatpak — see
+[`package/README.md`](../package/README.md)). The chroot list
 covers `fedora-43`, `fedora-44`, `fedora-45`, `fedora-eln` and
 `fedora-rawhide`; `rhel-8/9/10` and `rhel+epel-8/9/10`; `almalinux-9/10`,
 `almalinux-kitten-10` and `alma+epel-9/10`; `centos-stream-8/9/10` and
@@ -196,9 +207,17 @@ The remaining binary-RPM variance is **left in place deliberately**. `-Wl,--buil
 
 The `mvgal-packages` job builds every distributable format — deb, rpm, tar.zst, AppImage and Flatpak — and verifies a `SHA256SUMS` over the results. It has no webhook and is triggered manually. `BUILD_FLATPAK` is a boolean parameter and defaults to true; the Flatpak stage needs a ~2 GB SDK cache under `$JENKINS_HOME/.flatpak-user`, which is why the job preserves that directory between runs.
 
+## CI and diagnostics driver
+
+`scripts/mvgal_ci.py` (Python 3, stdlib only) drives CI and field diagnostics: `report` collects host, kernel-module, daemon and GPU facts to JSON; `test` configures, builds and runs ctest, then serially retries load-flaky tests so a `proton_smoke` timeout under `-j$(nproc)` is distinguished from a real regression. See the source `docs/BUILDING.md`.
+
 ## Source references
 
 - Top-level options and targets: source `CMakeLists.txt`
+- Exported CMake package config: source `cmake/MVGALConfig.cmake.in`
+- Bazel module: source `MODULE.bazel`, `BUILD.bazel`, `.bazelrc`
+- Conan recipe: source `conanfile.py`
+- CI driver: source `scripts/mvgal_ci.py`
 - Meson options and targets: source `meson_options.txt` and `meson.build`
 - Rust workspace: source `Cargo.toml`
 - Package recipes: source `packaging/`

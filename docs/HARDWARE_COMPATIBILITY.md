@@ -1,15 +1,15 @@
 ---
 tags: [mvgal, hardware, compatibility, reference]
 aliases: [Hardware Compatibility, Hardware]
-mvgal_version: "0.7.48"
-mvgal_verified: 2026-11-22
+mvgal_version: "0.7.49"
+mvgal_verified: 2026-11-29
 mvgal_role: reference
 mvgal_order: 12
 ---
 
 # MVGAL Hardware Compatibility
 
-> Source metadata is **0.7.48**; the source changelog documents releases through **0.7.48**. This page describes discovery and probed interfaces, not certification of GPU workload execution.
+> Source metadata is **0.7.49**; the source changelog documents releases through **0.7.49**. This page describes discovery and probed interfaces, not certification of GPU workload execution.
 
 ## GPU discovery
 
@@ -83,3 +83,5 @@ The source tree's `docs/AUDIT_2026-11-22.md` and `docs/TEST_REPORT.md` plus `doc
 - **Cross-API AUTO dispatch measured** (`auto_dispatch.log`): a multi-form user kernel (`--kernel`/`--spirv`/`--ptx`) resolved chunks to OpenCL (NVIDIA), Vulkan (Intel) and OpenCL (AMD); the pooled result matched the single-GPU reference exactly.
 - **Library DMA-BUF P2P label now requires measured evidence** (`p2p_label_xcheck.log`): `mvgal_dmabuf_p2p_is_supported()`/`mvgal_dmabuf_get_copy_method()` consult the same measured pair table as the daemon and report `CPU` for FAIL/SKIP/unknown pairs.
 - **Kernel allocation NULL dereference fixed**: `memory_alloc_e2e` drives both IPC protocols and requires the daemon to still be answering — previously any allocation request killed it.
+
+The source tree's `docs/BENCHMARKS.md` records the first real microbenchmark run (`mvgal-microbench`, 2026-11-28, kernel 7.3.6-300.fc45, NVIDIA driver 620.73.04, same three-GPU host): 6 ordered GPU-pair transfers measured PASS with integrity hashes — `cpu-staged` 10.6–12.6 GiB/s, `dmabuf-pair` 4.4–5.3 GiB/s on the two measured-PASS AMD-exporter pairs, 64 B round-trip latency 3.9–8.6 µs, and a 61 ns mean userspace fence round trip. The bench also exposed and now gates a DMA-BUF GPU→GPU copy corruption fix (short splice transfers reporting success). These are **library-path** numbers, not titled-game results; `microbench_matrix` gates integrity only, never throughput.

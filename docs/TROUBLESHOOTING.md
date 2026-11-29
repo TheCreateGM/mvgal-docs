@@ -1,15 +1,15 @@
 ---
 tags: [mvgal, troubleshooting, guide]
 aliases: [Troubleshooting, FAQ]
-mvgal_version: "0.7.48"
-mvgal_verified: 2026-11-22
+mvgal_version: "0.7.49"
+mvgal_verified: 2026-11-29
 mvgal_role: guide
 mvgal_order: 4
 ---
 
 # MVGAL Troubleshooting Guide
 
-> Source metadata is **0.7.48**; the source changelog documents releases through **0.7.48**. Unsupported kernel submission and VRAM allocation paths return `-EOPNOTSUPP`. Diagnose the installed build and the specific capability in question.
+> Source metadata is **0.7.49**; the source changelog documents releases through **0.7.49**. Unsupported kernel submission and VRAM allocation paths return `-EOPNOTSUPP`. Diagnose the installed build and the specific capability in question.
 
 ## Start with supported diagnostics
 
@@ -300,6 +300,18 @@ MVGAL's `managed` flag — a GPU can show `manual` with nobody driving it.
 `mvgal park-status --json` separates the requested transition from
 `parked_measured`, which requires the kernel's `power_state` to read
 D3hot/D3cold. See [Power Management](POWER_MANAGEMENT.md).
+
+## Cross-GPU copy leaves stale data in the destination
+
+On versions before 0.7.49, `mvgal_dmabuf_copy_gpu_to_gpu()` could report
+success while transferring only part of the requested range — the splice
+loop never advanced the destination fd, and both the splice and `sendfile`
+loops treated any forward progress as completion. The destination buffer's
+tail kept whatever it held before (stale data, not zeros). Fixed in v0.7.49:
+both loops now require exactly `size` bytes transferred or fall back to the
+staged CPU copy, gated by the `microbench_matrix` ctest whose integrity hash
+exposed the bug. If a pre-0.7.49 build produced corrupt pooled results,
+upgrade rather than re-running — the failure was silent.
 
 ## Operation reports unsupported
 

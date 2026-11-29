@@ -1,15 +1,15 @@
 ---
 tags: [mvgal, codebase, reference]
 aliases: [Codebase Map, Source Map]
-mvgal_version: "0.7.48"
-mvgal_verified: 2026-11-22
+mvgal_version: "0.7.49"
+mvgal_verified: 2026-11-29
 mvgal_role: reference
 mvgal_order: 7
 ---
 
 # Codebase Map
 
-This guide maps the checked-in source tree at MVGAL 0.7.48. Generated build directories, package outputs, vendored dependencies and research/session notes are excluded from the map.
+This guide maps the checked-in source tree at MVGAL 0.7.49. Generated build directories, package outputs, vendored dependencies and research/session notes are excluded from the map.
 
 ## Repository root
 
@@ -24,7 +24,7 @@ This guide maps the checked-in source tree at MVGAL 0.7.48. Generated build dire
 | `runtime/` | C++20 daemon and Rust wrapper modules |
 | `tools/` | Main CLI, inventory/status/configuration tools, probes, workload gate and benchmarks |
 | `steam/`, `compat/`, `opengl/` | Steam helper/profile data and graphics/Windows compatibility pieces |
-| `bindings/` | Language wrappers and client bindings |
+| `bindings/` | Language wrappers and client bindings (per-binding status in the source `bindings/README.md` — ruby/java/nodejs verified on the JSON protocol since v0.7.49; seven bindings remain on legacy framing) |
 | `ui/`, `dashboard/` | Optional Qt dashboard and Haxe dashboard source |
 | `config/`, `data/`, `systemd/` | Runtime configuration, privileged helpers, D-Bus/polkit policy and service unit |
 | `packaging/`, `scripts/`, `configs/` | Distribution recipes, release/build helpers and COPR target configurations |
@@ -43,6 +43,8 @@ v0.7.47 extends this surface in four directions. **Pooled user kernels:** the da
 
 v0.7.48 extends this surface again. **JSON IPC:** `runtime/daemon/json_api.cpp/.hpp` implements the `'MVGJ'` control protocol (17 methods) over the same daemon objects as the native `'MVGL'` handlers, with `runtime/daemon/json_lite.cpp/.hpp`, an in-tree strict RFC 8259 subset parser/serializer (no third-party JSON dependency); the spec is `docs/IPC_PROTOCOL.md` and `IPC_VERSION` is now 2. **Cross-API dispatch:** `WorkloadApi::AUTO` (6) in `execution_backend.hpp` is resolved per GPU by the pure, unit-tested `chooseAutoBackend()` in `runtime/daemon/partition_plan.hpp` to the best-measured backend that can consume the program form; chunk resolutions are reported in `Workload::ChunkInfo.api` / `IpcWorkloadReport.chunks[].api`, clients are `mvgal-exec --api auto --partition` and `mvgal-run --auto` (multi-form `--kernel`/`--spirv`/`--ptx` over the new 64-byte v2 `SUBMIT_KERNEL` payload; v1 still accepted). **Power control:** `power_manager.cpp/.hpp` gained fan control (hwmon `pwm1`/`pwm1_enable`/`pwm1_policy`, opt-in ownership, `fan_hysteresis_percent`), voltage offsets (amdgpu `pp_od_clk_voltage` read-verify), PCI runtime-PM parking (`<pci>/power/control` + `power_state` verification) and the PSU power-budget allocator (`runtime/daemon/psu_budget.hpp`, `computeBudgetMw()`); IPC messages 53–59 and 64–65 plus `mvgal power-status`, `fan-status`, `voltage-status`, `park-status` expose them. **Measured gating in the library:** `src/userspace/memory/mvgal_dmabuf_pair_table.c` is the C reader of the same measured pair table the daemon consults, gating `mvgal_dmabuf_p2p_is_supported()`/`mvgal_dmabuf_get_copy_method()` in `dmabuf.c` on a measured `PASS`. **Compat plumbing:** `compat/wow64/wow64_fs_redir.{c,h}` + `tools/mvgal-wow64-redir` (path-mapping service, private MVWR socket protocol, explicitly unconnected to Wine) and `compat/windows/mvgal_dll_shim.{c,h}` + `libmvgal_dll_shim.so` (DLL hotfix registry, plumbing only). **Removed:** the dead 691-line legacy Vulkan ICD enumerator `mvgal_vk_icd.c`. Tests added: `test_fan_vf_control`, `test_fan_vf_e2e`, `test_pci_parking`, `test_pci_parking_e2e`, `test_psu_budget`, `test_power_budget_runtime`, `test_dmabuf_measured_gating`, `test_fs_redir`, `test_dll_shim`, `memory_alloc_e2e`, ctest `auto_dispatch`; `meson.build` was resynced with CMake (13 missing sources restored, `meson test` 8/8).
 
+v0.7.49 extends this surface once more. **Microbenchmarks:** `tools/mvgal-microbench.c` measures cross-GPU bandwidth, latency and fence sync over the library's transfer paths, labelling each row `dmabuf-pair`/`cpu-staged` and gating on integrity hashes (ctest `microbench_matrix`; results in the source's `docs/BENCHMARKS.md`). It exposed and now gates a DMA-BUF GPU→GPU copy corruption fix in `src/userspace/memory/`. **Device-side reduction:** the `AUTO_REDUCE_SUM` contract runs two-phase tree reductions natively in `opencl_reduce_kernel`, `vulkan_reduce_compute` (GLSL→SPIR-V, push constants) and `cuda_reduce_kernel` (hand-written PTX), CPU-validated per chunk (ctest `reduce_dispatch`). **New smoke tests:** `cuda_compute_smoke` (real nvcc binary under `LD_PRELOAD=libmvgal_cuda.so`), `proton_smoke` (Win32 Vulkan app under Proton Experimental, incl. WoW64 32-bit and NTSYNC), and `bindings_smoke` (each binding's own client against an isolated daemon — 6 pass / 8 skip; ruby and java ported to the JSON protocol, nodejs is now a pure-JS client). **Capability detail:** `mvgal-caps` reports `display: active|inactive|unknown` per device with sysfs evidence. **Consumer packaging:** `cmake/MVGALConfig.cmake.in` exports `MVGAL::mvgal_core` for `find_package(MVGAL)`; `conanfile.py` (Conan 2) and `MODULE.bazel`/`BUILD.bazel`/`.bazelrc` (bzlmod) are checked in; `scripts/mvgal_ci.py` is the stdlib-only CI driver. **Library fixes:** `src/userspace/power/` is now `power_manager.c` alone — `power_curve.c` (which bypassed the power manager) was removed, `mvgal_power_curve_set_profile`/`mvgal_psu_get_status` implemented, and the PSU efficiency model moved into `power_manager.c`; the eleven previously declared-but-unbuilt `mvgal_coherency_*` functions are now compiled (`test_coherency`, `test_power_api`); kernel `MVGAL_IOC_GET_CAPS` publishes `p2p_matrix`. The Vulkan backend also honours `MVGAL_VULKAN_VALIDATE=1` for the Khronos validation layers.
+
 ## Userspace core (`src/userspace/`)
 
 - `api/`, `core/` — public C API implementation and process/fork handling.
@@ -51,7 +53,7 @@ v0.7.48 extends this surface again. **JSON IPC:** `runtime/daemon/json_api.cpp/.
 - `memory/` — allocation bookkeeping, mapping/copy helpers, coherency, DMA-BUF, P2P DMA and unified heap.
 - `execution/` — execution coordination, dispatch and reproducible-build helpers.
 - `intercept/` — API-specific wrappers/layers: Vulkan, OpenCL, CUDA, D3D, WebGPU, media, vendor helpers and shader translation.
-- `power/`, `sycl/`, `win32/` — power curve and power-manager helpers, the SYCL entry point, and the WoW64 thunk.
+- `power/`, `sycl/`, `win32/` — the power manager (`power_manager.c`, sole file since v0.7.49), the SYCL entry point, and the WoW64 thunk.
 - `vulkan_icd/` — separate Vulkan ICD implementation and IPC client; distinct from `intercept/vulkan/` layer.
 - `transport/`, `network/`, `ccl/` — transport, remote/pool discovery and collective communication code.
 - `testing/` — synthetic GPU topology used to exercise userspace discovery and policy paths; it creates no physical devices.

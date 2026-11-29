@@ -1,8 +1,8 @@
 ---
 tags: [mvgal, status, reference]
 aliases: [Project Status, Status]
-mvgal_version: "0.7.48"
-mvgal_verified: 2026-11-22
+mvgal_version: "0.7.49"
+mvgal_verified: 2026-11-29
 mvgal_role: reference
 mvgal_order: 5
 ---
@@ -11,7 +11,19 @@ mvgal_order: 5
 
 ## Source version
 
-The source repository reports **0.7.48** in CMake and the generated public version header. The source changelog has entries through **0.7.48**. This documentation snapshot was reconciled against that source on 2026-11-22. Package publication and physical hardware validation are separate questions; a successful build or installed artifact does not establish runtime support.
+The source repository reports **0.7.49** in CMake, Cargo and the generated public version header. The source changelog has entries through **0.7.49**. This documentation snapshot was reconciled against that source on 2026-11-29. Package publication and physical hardware validation are separate questions; a successful build or installed artifact does not establish runtime support.
+
+## v0.7.49 verification and correctness updates
+
+v0.7.49 is a verification-and-correctness release on the same three-vendor bench (kernel 7.3.6-300.fc45, Fedora 45, NVIDIA driver 620.73.04). **Real-hardware microbenchmarks** arrived as `mvgal-microbench` (`tools/mvgal-microbench.c`, ctest `microbench_matrix`): cross-GPU bandwidth, latency and fence sync over the library's own transfer paths, each row labelled `dmabuf-pair` or `cpu-staged` and gated on data-integrity hashes. First numbers (`docs/BENCHMARKS.md` in the source tree): the measured-PASS DMA-BUF pairs (RX 6400 → RTX 3050/A380, amdgpu exporter) move 32 MiB at 4.4–5.3 GiB/s through the kernel splice; host-staged fallbacks reach 10–12 GiB/s; the userspace fence round trip is 61 ns. The microbenchmark is also what exposed a real **DMA-BUF GPU→GPU copy corruption**: `mvgal_dmabuf_copy_gpu_to_gpu()` never advanced the destination fd in its splice loop and reported success on partial progress, leaving stale tails — both loops now transfer exactly `size` bytes or fall through to the staged copy.
+
+**Bindings are now in a verified state.** ctest `bindings_smoke` starts `mvgald` on an isolated socket and runs each binding's own client (6 pass / 0 fail / 8 skip on the validation host). Ruby and Java were ported from the never-implemented `MVGA` binary framing to the `'MVGJ'` JSON protocol, and Node.js got a pure-JS client (`bindings/nodejs/mvgal.js`) replacing the unbuildable napi addon. The seven bindings still on legacy framing are honestly listed as non-functional in the new `bindings/README.md`. Two transport bugs were fixed en route (ruby `SO_RCVTIMEO` packing, node's response reader vs the post-reply telemetry stream).
+
+**Consumer packaging landed.** `find_package(MVGAL)` works via the installed `MVGAL::mvgal_core` target and `cmake/MVGALConfig.cmake.in`; a Conan 2 recipe (`conan create` verified with a CMakeDeps consumer) and Bazel bzlmod integration (`MODULE.bazel`/`BUILD.bazel`/`.bazelrc`, bazel 9.3.3 + rules_foreign_cc) are checked in. The 32-bit library build is verified (`-DCMAKE_C_FLAGS=-m32`, with a CPUID-gated `clflush` replacing an unconditional `__builtin_ia32_clflush` in `coherency.c`). `scripts/mvgal_ci.py` (stdlib-only) provides `report`/`test` CI drivers. `docs/CONFIGURATION.md` was rewritten as the reference for all ~70 `MVGAL_*` variables actually read, and `MVGAL_THERMAL_AWARE`/`MVGAL_POWER_AWARE`/`MVGAL_REPLICATE_THRESHOLD` now genuinely override config files.
+
+**Hardware-facing additions:** `mvgal-caps` reports per-device `display: active|inactive|unknown` with sysfs evidence; ctest `proton_smoke` runs a Win32 Vulkan compute app under Proton Experimental (all 8 sub-checks pass, including the WoW64 32-bit path and NTSYNC coexistence); ctest `cuda_compute_smoke` verifies the CUDA LD_PRELOAD wrapper against a real nvcc binary; and the `AUTO_REDUCE_SUM` contract runs device-side tree reductions on OpenCL/Vulkan/CUDA with CPU-validated totals (`reduce_dispatch`).
+
+**Correctness fixes:** the kernel `MVGAL_IOC_GET_CAPS` handler now publishes `p2p_matrix` (previously every pair read NONE); the Vulkan reduce path gained the missing inter-dispatch `vkCmdPipelineBarrier`; NVIDIA reduce descriptor writes are fully zero-initialized (fixes a `vkUpdateDescriptorSets` crash in `libnvidia-glcore`); a `clReleaseEvent` use-after-free and a Vulkan descriptor-layout validation error were fixed; eleven `mvgal_coherency_*` functions declared but never built are now implemented in CMake and Meson (`test_coherency`, 102 assertions); `mvgal_power_curve_set_profile` and `mvgal_psu_get_status` are implemented (`test_power_api`, 42 assertions); `src/userspace/power/power_curve.c` — which duplicated the power API and wrote sysfs bypassing the initialized power manager — was removed, with the PSU efficiency model moving into `power_manager.c`; DXVK/VKD3D bridges now fail honestly when `dlopen` fails; a default configure no longer silently omits Vulkan tests (`WITH_VULKAN` was tested but never declared); and `mvgal-exec` reports the resolved contract op instead of a hardcoded `ref_kernel`. GCC and Clang userspace builds report zero warnings. See [Changelog](CHANGELOG.md) § v0.7.49.
 
 ## v0.7.48 control-surface and protocol updates
 
