@@ -1,8 +1,8 @@
 ---
 tags: [mvgal, changelog, reference]
 aliases: [Changelog, Release Notes]
-mvgal_version: "0.7.50"
-mvgal_verified: 2026-11-29
+mvgal_version: "0.7.52"
+mvgal_verified: 2026-12-06
 mvgal_role: reference
 mvgal_order: 13
 ---
@@ -15,6 +15,195 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [0.7.52] - 2026-12-05
+
+Toolchain/language and scheduler-correctness release. The `.mvg` language
+gained a real multi-paradigm host layer, executable `.mvgt` tests, media/VA-API
+routing was hardened and measured, and daemon throughput projection became
+size-aware instead of blending samples from different workload sizes.
+
+### Added
+
+- **Enforced toolchain configuration semantics.** `shader.stage` accepts only
+  the implemented compute stage; `shader.target` accepts backend names and
+  feeds single-target codegen (precedence `target.backend` >
+  `backends.prefer` > `shader.target`); `linker.strip = true` omits the IR
+  `source` provenance record; `linker.dedup = true` folds identical duplicate
+  `struct` declarations across merged modules; and `platform.libdir` is part
+  of the emitted `*.mvgal-loader.json` contract. Covered by regression checks
+  in `test_toolchain.sh`.
+- **MVGAL language multi-paradigm layer.** Immutable `let` bindings (explicit
+  or inferred type), expression-bodied functions, the `|>` pipeline operator,
+  flat host records (`struct`) with uniform-function-call method syntax,
+  declarative `select ... from gpus` device queries, a `@host` interpreter
+  (`mvgalc run`), and executable `.mvgt` tests via `expect = run`.
+- **`mvgalc test` executes assertions.** Cases with `expect = run` now run the
+  named `@test`/`@host` entry after compilation, or directly for a host-only
+  module with no kernel entry point.
+- **Formal EBNF and semantics reference** for the language, including honest
+  limits of the host and GPU subsets, in source `docs/MVGAL_LANGUAGE.md`.
+- **Checked-in language examples** (procedural, functional, object/UFCS,
+  host-script/query, virtual ISA) and an executable `.mvgt` test project,
+  exercised by the toolchain test suite.
+- **GStreamer VA-API routing test** (`test_gst_vaapi_route.sh`): a real gst
+  `va` plugin H.264 decode under `LD_PRELOAD` of the wrapper proves placement
+  in both directions — forced onto an H.264-capable node decodes, forced onto
+  the decode-incapable AMD node fails — and auto mode completes. Node
+  selection comes from `mvgal-media list --json`, never hardcoded.
+
+### Fixed
+
+- **Tools-only CMake configurations** (`MVGAL_BUILD_API=OFF` and
+  `MVGAL_BUILD_RUNTIME=OFF`) failed to link `tools/mvgal-media`: the
+  `mvgal_media` static library lived inside `src/userspace/`, which those
+  configurations do not add. The planner now lives in `src/userspace/media/`
+  and is added before its consumers whenever tools or the userspace layers
+  are built; tools that need in-tree targets skip with a message instead of
+  linking system copies.
+- **Toolchain module merge dropped declarations.** `struct` and global
+  declarations were lost on the `check`, `ir`, `compile` and `build` paths, so
+  record-using programs failed with "unknown struct" even though the same
+  code ran under `mvgalc run`. Structs, globals and include provenance now
+  merge everywhere (`mergeModules` and `compileModules` share one
+  implementation).
+- **Multi-input `mvgalc check`/`ir`/`compile` duplicate includes.** A shared
+  `@include` was parsed once per root and then rejected the user's own code
+  with "duplicate definition". Input files now share one include-visit set,
+  matching the project build path.
+- **`loader.*` and `interop.*` configuration keys could be silently dropped**
+  when an `sdk.musa` key parsed earlier orphaned the `else if` chain that maps
+  those keys. The raw settings map still recorded them, so `mvgalc config
+  --json` looked correct while the loader manifest was wrong.
+- **`sdk.*` keys resolved to the SDK root itself.** Each key now resolves the
+  documented tool inside the root (`bin/nvcc`, `bin/llc`,
+  `compiler/latest/bin/ocloc`, `bin/mcc`, ...), relative roots resolve against
+  the configuration file's directory, and a configured root that does not ship
+  the tool is a hard error instead of a silent PATH fallback.
+- **`mvgalc ir` never emitted the `source` provenance record**, so
+  `linker.strip` had nothing to strip.
+- **`vaapi_wrapper` libva symbol resolution.** The wrapper submitted accounting
+  for every VA call but always used `gpu_mask = 1` and never changed the render
+  node; it now routes at display creation — the only point where a VA display
+  can be placed — and uses the selected index for accounting. It also resolves
+  the real libva symbols by dlopening `libva.so.2`/`libva-drm.so.2` when
+  `dlsym(RTLD_NEXT)` fails, because GStreamer loads plugin objects with
+  `RTLD_LOCAL` and every `vaInitialize` under gst returned -1 ("unknown libva
+  error"). FFmpeg only worked because it links libva globally.
+- **`test_dmabuf_timeline` cross-vendor synchronization validation.** Orders
+  the writer/reader dependency with an opaque-fd timeline semaphore exported
+  on one device and imported on the other, 8 rounds per ordered pair with no
+  `vkQueueWaitIdle` and no host fence wait on the writer. The writer kernel
+  embeds a deterministic LCG busy loop and a round-specific pattern, so a
+  broken cross-device ordering reads the previous round's data and fails
+  deterministically. Measured on the three-vendor bench: AMD→Intel completes
+  all 8 rounds; NVIDIA rejects Mesa-exported timeline fds and Mesa rejects
+  NVIDIA's.
+- **Scheduler throughput projection is size-aware.** It now fits elapsed time
+  against element count per GPU/API instead of blending measurements from
+  different workload sizes with a single EWMA; the old projection could
+  over-estimate a 33M-element run by roughly 20x after samples from small runs.
+  Stencil projections use whole K-step totals (not a per-step projection
+  multiplied by K), and a coverage guard refuses to extrapolate a sample more
+  than one power-of-two away from the target. Verified end to end on the
+  three-GPU host: 322–325 ms projected split vs 403 ms measured, 234–240 ms
+  projected single vs 296 ms measured.
+- **CUDA/Vulkan backend launch details.** The CUDA backend queries
+  `cuFuncGetAttribute` for the kernel's maximum threads per block and clamps
+  the launch configuration; the Vulkan backend reads `OpExecutionMode
+  LocalSize` from the SPIR-V module and uses it to compute dispatch group
+  counts. Device-group creation initializes the temporary index array before
+  use, fixing undefined behavior in `mvgal_device_group_create`.
+
+## [0.7.51] - 2026-12-05
+
+Custom toolchain and media-placement release. `mvgalc` compiles the `.mvg*`
+source/IR/virtual-ISA family to real vendor inputs; the media stack probes
+VA-API capabilities per render node and plans placement instead of pretending
+a unified VA-API device exists.
+
+### Added
+
+- **Custom compiler toolchain `mvgalc`.** C++20 compiler in `src/toolchain/`
+  with parser, semantic analysis, IR, lowering, and PTX/cubin/fatbin,
+  LLVM IR/AMDGPU, SPIR-V/GEN, OpenCL C and MUSA backends. Strict schemas for
+  all 33 `.mvgal-*` configuration extensions, device probing and
+  weighted/aligned planning. Documentation in source `docs/MVGALC.md`,
+  `MVGAL_LANGUAGE.md`, `MVGAL_CONFIG.md`, `MVGAL_PIPELINE.md`,
+  `MVGAL_BACKENDS.md`, and `MVGAL_EXTENDING.md`.
+- **Cross-GPU stencil benchmark.** `benchmarks/bench_stencil.sh` drives the
+  daemon's multi-step stencil path on real GPUs — boundary-mode correctness
+  sweep (zero/clamp/wrap all match the single-GPU reference) and
+  partitioned-vs-best-single timing. Measured on the project host: the 3-GPU
+  split is 1.25–1.80x slower because the slowest chunk bounds the run; raw log
+  in `benchmarks/results/2026-12-03-stencil-opencl.txt`.
+- **Media placement API and planner.** `include/mvgal/mvgal_media.h`,
+  `src/userspace/media/mvgal_media.c` and `mvgal_media_probe.c`. The probe
+  reads VA-API profiles and entrypoints per DRM render node plus the sysfs
+  display topology; the planner filters by codec and direction, honours an
+  exclusion mask and a score ceiling, breaks ties deterministically, and
+  reports an impossible request as impossible with a reason.
+- **`mvgal-media` tool and man page.** `list`, `plan`, `--json`, `--mode
+  split`, `--exclude`, `--max-score`, `--width/--height`. Exit 0 when a
+  placement exists, 1 when no GPU reports the capability, 2 for usage or
+  probe errors.
+- **VA-API node routing in `libmvgal_vaapi.so`.** `vaGetDisplayDRM()` opens
+  the GPU chosen from the probed inventory (`MVGAL_VAAPI_TARGET=auto|decode|
+  encode|index:N|node:PATH`), closing the routed fd at `vaTerminate()`.
+  `MVGAL_VAAPI_ROUTE=0` keeps the application's node.
+- **`test_media_plan`** (63 assertions): capability-first selection, exclusion,
+  score ceiling, resolution limits, deterministic ties, even split, cap parser
+  rejection and VA/V4L2 mappings.
+- **Operator capability overrides for media.** `mvgal_media_apply_operator_caps()`
+  and the `MVGAL_MEDIA_OPERATOR_CAPS` environment loader
+  (`src/userspace/media/mvgal_media_operator.c`). Overrides are grant-only
+  (codec/direction flags and an optional max resolution), flip codec-table
+  provenance to `MVGAL_MEDIA_SRC_OPERATOR`, and treat a spec syntax error or
+  unknown selector as a hard error so a config typo cannot silently grant
+  nothing. `mvgal-media` reports `source=operator` for overridden GPUs.
+  18 new assertions (81 total, 0 failures).
+- **Meson parity for the media stack.** `libmvgal_media`, `mvgal-media` and
+  `test_media_plan` build and pass under Meson as well as CMake.
+- **License metadata convergence.** Per-file SPDX identifiers normalized to
+  the intended `-only` expressions (3 kernel headers said bare `GPL-2.0`,
+  eight files said `-or-later`), and `License:` in the RPM specs,
+  `conanfile.py` and `meson.build` now match the SBOM aggregate
+  `(MIT OR Apache-2.0) AND GPL-2.0-only AND GPL-3.0-only AND MIT`.
+- **Legacy packaging decision executed.** `src/pkg/debian/` and `src/pkg/dbus/`
+  are maintained (contract in `src/pkg/README.md`); the drifted `src/pkg/rpm/`
+  spec and the never-tested `snap/` and `flatpak/` trees were deleted.
+- **Stale planning documents** (completion percentages from the 0.2–0.4 era)
+  are bannered as historical snapshots and indexed under "Historical audits" in
+  source `docs/INDEX.md`; nothing points at them for current status.
+
+### Changed
+
+- `professional/video_encoding.md` no longer claims a unified VA-API device,
+  automatic OBS routing or cross-vendor surface transfer. It documents the
+  real `mvgal-media`/LD_PRELOAD path, the tested FFmpeg case, and what is not
+  implemented.
+
+### Fixed
+
+- `vaapi_wrapper.c` submitted accounting for every VA call but always used
+  `gpu_mask = 1` and never changed the render node. It now routes at display
+  creation, the only point where a VA display can be placed, and uses the
+  selected index for accounting.
+- The wrapper's `VAEntrypoint` values were 2 and 3 (IZZ and IDCT); encode is
+  6/7/8. Corrected.
+- VA profile decoding used stale constants: 19/21 are VP9 Profile0/2 (not
+  HEVC) and 32/33 are AV1 Profile0/1 (33 is not AV1). The planner now maps the
+  `va.h` values and the test pins them.
+- The MVGAL virtual node `renderD131` was counted as a GPU; non-PCI DRM nodes
+  are filtered.
+- CUDA backend now queries `cuFuncGetAttribute` for the kernel's maximum
+  threads per block and clamps the launch configuration, preventing launches
+  that exceed the kernel's declared limit.
+- Vulkan backend now reads `OpExecutionMode LocalSize` from the SPIR-V module
+  and uses it to compute dispatch group counts, fixing launches that assumed a
+  fixed local size.
+- Device-group creation initializes the temporary index array before use,
+  fixing undefined behavior in `mvgal_device_group_create`.
 
 ## [0.7.50] - 2026-11-29
 

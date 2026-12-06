@@ -1,19 +1,19 @@
 ---
 tags: [mvgal, power, reference]
 aliases: [Power Management, Power]
-mvgal_version: "0.7.50"
-mvgal_verified: 2026-11-29
+mvgal_version: "0.7.52"
+mvgal_verified: 2026-12-06
 mvgal_role: reference
 mvgal_order: 11
 ---
 
 # MVGAL Power Management
 
-> Source metadata is **0.7.50**; the source changelog documents releases through **0.7.50**. Power operations are vendor- and capability-dependent. Do not assume that a compiled adapter can control clocks, power limits, fans, or idle states. Every control surface added in 0.7.48 reports the outcome the hardware gave — see "Control outcomes" below.
+> Source metadata is **0.7.52**; the source changelog documents releases through **0.7.52**. Power operations are vendor- and capability-dependent. Do not assume that a compiled adapter can control clocks, power limits, fans, or idle states. Every control surface added in 0.7.48 reports the outcome the hardware gave — see "Control outcomes" below.
 
 ## What the source provides
 
-Power management exists at three layers. As of 0.7.50 the daemon control loops — including fan control, voltage offsets, PCI runtime-PM parking and the PSU power-budget controller — are wired to runtime, CLI, IPC and config; kernel DVFS/thermal periodic work remains armed but not queued:
+Power management exists at three layers. As of 0.7.52 the daemon control loops — including fan control, voltage offsets, PCI runtime-PM parking and the PSU power-budget controller — are wired to runtime, CLI, IPC and config; kernel DVFS/thermal periodic work remains armed but not queued:
 
 1. **Kernel module** (`kernel/mvgal_power.c`, `kernel/mvgal_power.h`): per-GPU DVFS policy structures and a frequency-limit control function, thermal state tracking with a continuous throttle calculation, a power budget registry with PSU headroom configuration, and the idle gate. Initialized per GPU from `mvgal_device.c` (dvfs init, thermal init, budget register) and at module load from `mvgal_core.c`; `mvgal_init()` now also initialises the memory manager, scheduler and synchronisation primitives (0.7.48 NULL-dereference fix).
 2. **Runtime daemon** (`runtime/daemon/power_manager.cpp`): a four-state idle machine (ACTIVE → SUSTAINED → IDLE → PARK), five-tier thermal classification, fan-curve interpolation and manual fan control, power-curve → clock-ceiling computation, PSU headroom tracking **and** the system-wide PSU power-budget allocator, voltage-offset control, and PCI runtime-PM parking. Runs in the daemon main loop (`daemon.cpp` calls `processEvents()` each iteration).
@@ -21,7 +21,7 @@ Power management exists at three layers. As of 0.7.50 the daemon control loops �
 
 ### Wiring status (read this first)
 
-Honest state of each control path as of 0.7.50:
+Honest state of each control path as of 0.7.52:
 
 | Path | Status |
 |------|--------|

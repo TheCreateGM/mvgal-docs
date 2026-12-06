@@ -1,23 +1,23 @@
 ---
 tags: [mvgal, api, reference]
 aliases: [API Reference, API]
-mvgal_version: "0.7.50"
-mvgal_verified: 2026-11-29
+mvgal_version: "0.7.52"
+mvgal_verified: 2026-12-06
 mvgal_role: reference
 mvgal_order: 8
 ---
 
 # MVGAL Public API Reference
 
-> **Implementation status:** Source metadata is 0.7.50. The source changelog documents through 0.7.50. Treat design/API descriptions as available only where the relevant code path and runtime capability are verified; unsupported kernel submission and VRAM allocation return `-EOPNOTSUPP`.
+> **Implementation status:** Source metadata is 0.7.52. The source changelog documents through 0.7.52. Treat design/API descriptions as available only where the relevant code path and runtime capability are verified; unsupported kernel submission and VRAM allocation return `-EOPNOTSUPP`.
 
-**Source version:** 0.7.50 | **Header:** `#include <mvgal/mvgal.h>`
+**Source version:** 0.7.52 | **Header:** `#include <mvgal/mvgal.h>`
 
 ---
 
 ## Public C Headers
 
-MVGAL currently contains 33 public C headers under `include/mvgal/`. The main header `mvgal.h` includes all core subsystem headers.
+MVGAL currently contains 34 public C headers under `include/mvgal/`. The main header `mvgal.h` includes the core subsystem headers; specialized headers such as `mvgal_media.h`, `mvgal_scan.h`, `mvgal_stencil.h` and `mvgal_mock.h` are included on demand.
 
 | Header | Description |
 |--------|-------------|
@@ -54,6 +54,7 @@ MVGAL currently contains 33 public C headers under `include/mvgal/`. The main he
 | `mvgal_mock.h` | Synthetic GPU topology backend for deterministic tests (v0.7.18) |
 | `mvgal_scan.h` | Cross-GPU prefix-scan aggregation primitive — three-phase distributed scan (v0.7.50) |
 | `mvgal_stencil.h` | Cross-GPU stencil aggregation primitive with halo exchange (v0.7.50) |
+| `mvgal_media.h` | Media-engine inventory and VA-API/NVENC placement planning (v0.7.51) |
 
 ---
 
@@ -344,6 +345,57 @@ curve/PSU surface). PSU capacity and margin bounds are validated.
 mvgal_error_t mvgal_p2p_transfer(mvgal_p2p_context_t ctx, const mvgal_p2p_transfer_info_t *info);
 mvgal_error_t mvgal_p2p_get_caps(mvgal_gpu_index_t src, mvgal_gpu_index_t dst, mvgal_p2p_caps_t *caps);
 ```
+
+---
+
+## Media Placement API (`mvgal_media.h`)
+
+Added in v0.7.51. This is a discovery/planning surface, not a media driver:
+it probes VA-API profiles/entrypoints per DRM render node and sysfs display
+topology, then chooses which GPU should run a decode/encode job. It does not
+create a unified VA-API device, move VA surfaces between vendors, route NVENC
+through VA-API, or split one stream across GPUs.
+
+```c
+mvgal_media_source_t  /* NONE, HARDWARE, OPERATOR, COMPUTED */
+mvgal_media_codec_t   /* H264, HEVC, AV1, VP9, MPEG2 */
+mvgal_media_job_t     /* DECODE, ENCODE */
+mvgal_media_mode_t    /* BEST, LOWEST_POWER, SPLIT */
+
+const char *mvgal_media_codec_name(mvgal_media_codec_t codec);
+bool        mvgal_media_codec_parse(const char *name, mvgal_media_codec_t *out);
+bool        mvgal_media_codec_from_va_profile(int va_profile, mvgal_media_codec_t *out);
+bool        mvgal_media_codec_from_v4l2_name(const char *name,
+                                             mvgal_media_job_t *kind,
+                                             mvgal_media_codec_t *codec);
+
+bool mvgal_media_plan(const mvgal_media_inventory_t *inv,
+                      const mvgal_media_request_t *req,
+                      mvgal_media_plan_t *plan);
+bool mvgal_media_plan_split(const mvgal_media_inventory_t *inv,
+                            const mvgal_media_request_t *req,
+                            mvgal_media_plan_t *plan);
+
+int  mvgal_media_apply_operator_caps(mvgal_media_inventory_t *inv, const char *spec);
+int  mvgal_media_load_operator_caps(mvgal_media_inventory_t *inv);
+bool mvgal_media_probe_inventory(mvgal_media_inventory_t *inv);
+bool mvgal_media_parse_cap_string(const char *s, mvgal_media_codec_t *codec,
+                                  mvgal_media_job_t *kind,
+                                  uint32_t *width, uint32_t *height);
+```
+
+`mvgal_media_plan()` selects by capability first, then applies the caller's
+`exclude_mask`, `max_score` ceiling and deterministic lowest-score/index tie
+break. `mvgal_media_plan_split()` is only for independent jobs with no
+cross-job dependency; `plan->share[]` gives the round-robin job counts and is
+not a throughput-weighted partition. `plan->requires_relaunch` tells the
+caller that changing GPU needs a new VA-API display. Operator overrides are
+grant-only (`gpu<index>=codec:dec|enc[:WxH]` or `*=...`), flip provenance to
+`MVGAL_MEDIA_SRC_OPERATOR`, and return `-1` on syntax errors or unknown
+selectors. `MVGAL_MEDIA_OPERATOR_CAPS` is the environment loader for the same
+spec. `mvgal_media_probe_inventory()` returns false only when the inventory
+itself cannot be read; absent VA-API leaves devices without codec capability
+and the planner refuses placement.
 
 ---
 
@@ -1070,6 +1122,7 @@ The following claims appeared in earlier revisions of this document and have no 
 | "12 ioctls" | 13 declared, 9 implemented, plus 10 separate DRM ioctls |
 | "26 headers" (in [MOC](MOC.md)) | 31 headers as of v0.7.28 — the count of 32 overstated by one, and the table itself had been missing `mvgal_nvml.h` |
 | Header count of 31 (through v0.7.49) | **33** as of v0.7.50 — `mvgal_scan.h` and `mvgal_stencil.h` were added |
+| Header count of 33 (through v0.7.50) | **34** as of v0.7.51 — `mvgal_media.h` was added |
 | Header count omitted `mvgal_mock.h` (v0.7.18) | It is a public header; see § Synthetic Topology Backend |
 | Rust functions returning `void` from mutating calls | They return `i32` status; `mvgal_mem_track` also takes a `gpu_index` |
 | `GpuCapability`-based `mvgal_cap_to_json` returning `const char *` | Takes a caller-supplied buffer and returns `i32` |

@@ -1,15 +1,15 @@
 ---
 tags: [mvgal, troubleshooting, guide]
 aliases: [Troubleshooting, FAQ]
-mvgal_version: "0.7.50"
-mvgal_verified: 2026-11-29
+mvgal_version: "0.7.52"
+mvgal_verified: 2026-12-06
 mvgal_role: guide
 mvgal_order: 4
 ---
 
 # MVGAL Troubleshooting Guide
 
-> Source metadata is **0.7.50**; the source changelog documents releases through **0.7.50**. Unsupported kernel submission and VRAM allocation paths return `-EOPNOTSUPP`. Diagnose the installed build and the specific capability in question.
+> Source metadata is **0.7.52**; the source changelog documents releases through **0.7.52**. Unsupported kernel submission and VRAM allocation paths return `-EOPNOTSUPP`. Diagnose the installed build and the specific capability in question.
 
 ## Start with supported diagnostics
 
@@ -333,6 +333,14 @@ are now clamped into the driver-reported range, and `mvgal power-status
 `curve_unsupported` per GPU so an unconstrained GPU is not reported as
 capped. If a cap outlived the daemon that set it, `mvgal
 restore-power-limits` returns the driver's default on every GPU.
+
+## `mvgalc` reports "unknown struct", duplicate definitions, or ignores a config key
+
+Fixed in v0.7.52: `check`/`ir`/`compile`/`build` now merge `struct` and global declarations (and `@include` provenance) everywhere, multi-input commands share one include-visit set, `sdk.*` keys resolve to documented tool paths inside the SDK root, `loader.*`/`interop.*` keys are no longer orphaned by `sdk.musa`, and `shader.stage`/`shader.target`/`linker.strip`/`linker.dedup`/`platform.libdir` are enforced. On older builds, prefer `mvgalc run` for host-only checks or upgrade rather than working around the merger by duplicating declarations.
+
+## `mvgal-media` finds no capable GPU or VA-API routing does nothing
+
+`mvgal-media` exits 1 when no probed GPU reports the requested codec/direction; check `mvgal-media list --json` for per-render-node VA-API profiles/entrypoints and `source=operator` rows from `MVGAL_MEDIA_OPERATOR_CAPS`. Routing only applies to apps using `libmvgal_vaapi.so` (`MVGAL_VAAPI_TARGET`, `MVGAL_VAAPI_ROUTE=0` opts out); it does not create a unified VA-API device, route NVENC, or move VA surfaces between vendors. On GStreamer, v0.7.52 fixed `dlsym(RTLD_NEXT)` failing under `RTLD_LOCAL` plugin loading by dlopening `libva.so.2`/`libva-drm.so.2`; if `vaInitialize` still fails under gst, verify the wrapper is preloaded and the selected node actually exposes the codec (`test_gst_vaapi_route.sh` is the reference check).
 
 ## Operation reports unsupported
 

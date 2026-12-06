@@ -1,15 +1,15 @@
 ---
 tags: [mvgal, strategies, reference]
 aliases: [Scheduling Strategies, Strategies]
-mvgal_version: "0.7.50"
-mvgal_verified: 2026-11-29
+mvgal_version: "0.7.52"
+mvgal_verified: 2026-12-06
 mvgal_role: reference
 mvgal_order: 10
 ---
 
 # MVGAL Scheduling Strategy Identifiers
 
-> Source metadata is **0.7.50**; the source changelog documents releases through **0.7.50**. These are API/configuration identifiers. A declared strategy does not establish that a supported backend can submit work across GPUs.
+> Source metadata is **0.7.52**; the source changelog documents releases through **0.7.52**. These are API/configuration identifiers. A declared strategy does not establish that a supported backend can submit work across GPUs.
 
 ## Public C identifiers
 
@@ -93,7 +93,7 @@ See [[docs/API|API Reference]] § Custom Splitters for the registration calls.
 
 The v0.7.12 source changelog records that vendor `submit_cs` functions previously returned success without dispatching work. Those functions now return `-EOPNOTSUPP`, and the scheduler no longer marks such work complete. Kernel submission is not advertised as a supported runtime capability. Treat strategies as configuration/API surface until a real workload and device capability test confirms the selected path.
 
-## Daemon partition planning (v0.7.44–v0.7.49)
+## Daemon partition planning (v0.7.44–v0.7.52)
 
 Separate from the public strategy enum, the daemon's scheduler partitions workloads across heterogeneous GPUs (`runtime/daemon/partition_plan.hpp`). Since v0.7.47 the split is weighted by **measured** per-GPU throughput — EWMA-blended samples in elements/ms, fed by real dispatch timings — rather than static heuristic scores, and `projectPartitionMs()`/`projectBestSingleMs()` compare the projected wall-clock time of the partitioned dispatch (slowest chunk plus measured dispatch/IPC/validation overhead) against the best single GPU, falling back to single-device dispatch when pooling projects slower. This was added because the first measured pooled-vs-single benchmark showed the Vulkan path 1.5x–2.8x *slower* pooled when one GPU dominates the backend. The planner is exercised by `test_partition_plan` and the `bench_pooled_vs_single.sh` benchmark; planning correctness is unit-tested, physical execution is bench-validated on the three-vendor host only.
 
@@ -102,3 +102,5 @@ v0.7.48 added **cross-API dispatch** on top of the planner: a workload submitted
 v0.7.49 added the **device-side reduction** contract on top of dispatch: a workload submitted as `AUTO_REDUCE_SUM` runs a two-phase tree reduction natively on OpenCL (`opencl_reduce_kernel`), Vulkan (`vulkan_reduce_compute`, GLSL compiled to SPIR-V with 12-byte push constants — its earlier all-zero result traced to a missing inter-dispatch barrier) and CUDA (`cuda_reduce_kernel`, hand-written PTX). Each backend validates the CPU-side total per chunk (`reduce_dispatch` ctest, `docs/hardware_logs/2026-11-28/reduce.log`). The same release's `mvgal-microbench` tool and `microbench_matrix` ctest measure/gate the cross-GPU transfer paths the planner's results depend on.
 
 v0.7.50 added the **stencil contract**: `WorkloadOp::AUTO_STENCIL_1D` is a semantic contract for `api=AUTO`, mapped per GPU to `OPENCL_STENCIL_KERNEL`, `VULKAN_STENCIL_COMPUTE` or `CUDA_STENCIL_KERNEL` by `concreteOpForApi()` in `execution_backend.hpp`. Unlike the element-wise and reduce contracts, a stencil chunk needs halo values from its neighbours each step, so the scheduler's `StencilRunExecution` (`runtime/daemon/scheduler.cpp`) drives a multi-step loop — resolve ghosts from the neighbour chunk (or the boundary rule), run the step, repeat — rather than a single submission, and verifies the result against `mvgal_stencil_reference_run`. The underlying orchestration is the public `include/mvgal/mvgal_stencil.h` primitive (radius ≤ 8, ZERO/CLAMP/WRAP), which counts halo traffic in `mvgal_stencil_stats_t`; the companion `mvgal_scan.h` prefix-scan primitive is a userspace library API (`test_prefix_scan`) rather than a daemon workload op. Client: `mvgal-exec --op stencil --iterations N --coeff A,B,C --boundary zero|clamp|wrap` (`test_stencil_dispatch` ctest; measured max absolute error 0 on the three-GPU bench).
+
+v0.7.51 measured the stencil contract honestly: `benchmarks/bench_stencil.sh` showed the 3-GPU split 1.25–1.80x *slower* than best-single because the slowest chunk bounds the run — pooling is not automatically faster for this workload. v0.7.52 then made the planner's projections **size-aware**: elapsed time is fitted against element count per GPU/API instead of blending samples from different workload sizes, stencil projections use whole K-step totals, and a coverage guard refuses to extrapolate a sample more than one power-of-two away from the target. Re-measured on the three-GPU host: projected split 322–325 ms vs 403 ms measured, projected single 234–240 ms vs 296 ms measured.

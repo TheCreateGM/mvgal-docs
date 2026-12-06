@@ -1,19 +1,19 @@
 ---
 tags: [mvgal, quickstart, guide]
 aliases: [Quick Start, Quickstart]
-mvgal_version: "0.7.50"
-mvgal_verified: 2026-11-29
+mvgal_version: "0.7.52"
+mvgal_verified: 2026-12-06
 mvgal_role: guide
 mvgal_order: 1
 ---
 
 # MVGAL Quick Start
 
-> Source metadata is **0.7.50**; the source changelog documents releases through **0.7.50**. GPU discovery and API availability do not imply cross-vendor workload execution. Unsupported kernel submission and VRAM allocation paths return `-EOPNOTSUPP`.
+> Source metadata is **0.7.52**; the source changelog documents releases through **0.7.52**. GPU discovery and API availability do not imply cross-vendor workload execution. Unsupported kernel submission and VRAM allocation paths return `-EOPNOTSUPP`.
 
 ## 1. Inspect the package or build
 
-The documentation workspace contains **0.7.49** package artifacts in RPM, DEB, AppImage and tarball formats. Inspect package metadata and signatures before installation; see [`package/README.md`](../package/README.md) for the current inventory. Package availability through remote repositories varies. For source builds, follow the [Build Guide](BUILD.md). Since v0.7.49, `mvgal-microbench` (built by the source tree's ctest suite) measures real cross-GPU transfer bandwidth, latency and fence round-trip — first measured numbers are in the source's `docs/BENCHMARKS.md`.
+The documentation workspace contains **0.7.52** package artifacts in RPM, DEB, AppImage, tarball and Flatpak formats. Inspect package metadata and signatures before installation; see [`package/README.md`](../package/README.md) for the current inventory. Package availability through remote repositories varies. For source builds, follow the [Build Guide](BUILD.md). Since v0.7.49, `mvgal-microbench` (built by the source tree's ctest suite) measures real cross-GPU transfer bandwidth, latency and fence round-trip — first measured numbers are in the source's `docs/BENCHMARKS.md`.
 
 > [!note]
 > On RPM distributions, check the module package metadata and kernel version before choosing prebuilt modules or DKMS. Secure Boot and kernel-header requirements are covered in [Secure Boot](SECURE_BOOT.md).
@@ -46,7 +46,7 @@ mvgal-config --help
 mvgal-steam-setup --help
 ```
 
-Since v0.7.46 `mvgal --help` also lists the diagnostic commands `doctor [--json]`, `verify` (end-to-end self-check) and `test` (hardware validation battery), plus the power commands `set-power-curve`, `set-power-limit`, `psu-config` and `psu-headroom`. Since v0.7.47 `mvgal-caps` reports which PCI device is reachable through Vulkan, OpenCL, CUDA and VA-API — with provenance — and `mvgal-run` submits user-supplied kernels pooled across GPUs (`--verify` compares against a single-GPU reference). Since v0.7.48 `mvgal` adds `power-status`, `set-fan-control`, `set-fan-speed`, `set-fan-curve`, `set-fan-profile`, `fan-status`, `set-voltage-offset`, `voltage-status`, `park`, `unpark`, `park-status` and `set-pci-runtime-pm` (all reporting honest hardware outcomes — see [Power Management](POWER_MANAGEMENT.md)), `mvgal-exec --api auto --partition` and `mvgal-run --auto` exercise cross-API dispatch, and the daemon accepts a JSON control protocol (`'MVGJ'`) alongside the native binary protocol for language bindings. Since v0.7.50 `mvgal restore-power-limits` puts driver-default power limits back on every GPU, `mvgal-exec --op stencil --iterations N --coeff A,B,C --boundary zero|clamp|wrap` runs the cross-GPU stencil contract with halo exchange, and the Vulkan layer paces `vkQueuePresentKHR` when `MVGAL_FRAME_PACING=1`.
+Since v0.7.46 `mvgal --help` also lists the diagnostic commands `doctor [--json]`, `verify` (end-to-end self-check) and `test` (hardware validation battery), plus the power commands `set-power-curve`, `set-power-limit`, `psu-config` and `psu-headroom`. Since v0.7.47 `mvgal-caps` reports which PCI device is reachable through Vulkan, OpenCL, CUDA and VA-API — with provenance — and `mvgal-run` submits user-supplied kernels pooled across GPUs (`--verify` compares against a single-GPU reference). Since v0.7.48 `mvgal` adds `power-status`, `set-fan-control`, `set-fan-speed`, `set-fan-curve`, `set-fan-profile`, `fan-status`, `set-voltage-offset`, `voltage-status`, `park`, `unpark`, `park-status` and `set-pci-runtime-pm` (all reporting honest hardware outcomes — see [Power Management](POWER_MANAGEMENT.md)), `mvgal-exec --api auto --partition` and `mvgal-run --auto` exercise cross-API dispatch, and the daemon accepts a JSON control protocol (`'MVGJ'`) alongside the native binary protocol for language bindings. Since v0.7.50 `mvgal restore-power-limits` puts driver-default power limits back on every GPU, `mvgal-exec --op stencil --iterations N --coeff A,B,C --boundary zero|clamp|wrap` runs the cross-GPU stencil contract with halo exchange, and the Vulkan layer paces `vkQueuePresentKHR` when `MVGAL_FRAME_PACING=1`. Since v0.7.51 `mvgalc` compiles `.mvg*` sources/IR/virtual-ISA to vendor inputs and `mvgal-media` lists/plans VA-API media placement; since v0.7.52 `mvgalc run` executes host-side `@host` code and `.mvgt` tests can run `expect = run` assertions.
 
 ## 4. Start and inspect the daemon
 
@@ -92,8 +92,9 @@ tools (`mvgal-status`, `mvgal-info`, `mvgal-probe`, `mvgal-config` in the
 current build), and bash/zsh/fish completions are installed under
 `/usr/share/`. The wider tool set — `mvgal-enum`, `mvgal-compat`,
 `mvgal-dashboard`, `mvgal-hw-validate`, `mvgal-bench`, `mvgal-workload`,
-`mvgal-steam-setup`, `mvgal-doctor`, `mvgal-exec`, `mvgal-caps` and
-`mvgal-run` — ships as separate binaries; check `--help` on each.
+`mvgal-steam-setup`, `mvgal-doctor`, `mvgal-exec`, `mvgal-caps`,
+`mvgal-run`, `mvgalc` and `mvgal-media` — ships as separate binaries; check
+`--help` on each.
 
 ## 5. Check capability support
 

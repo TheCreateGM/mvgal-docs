@@ -2,8 +2,8 @@
 tags: [mvgal, moc, index]
 aliases: [MOC, Documentation Index, Home]
 cssclasses: [moc]
-mvgal_version: "0.7.50"
-mvgal_verified: 2026-11-29
+mvgal_version: "0.7.52"
+mvgal_verified: 2026-12-06
 mvgal_role: index
 ---
 
@@ -11,8 +11,8 @@ mvgal_role: index
 
 > [!info] Source version
 > **MVGAL** — Multi-Vendor GPU Aggregation Layer for Linux.
-> Source version **0.7.50**; the source changelog documents releases through **0.7.50**.
-> Core architecture and status pages were reconciled against the source tree on **2026-11-29**.
+> Source version **0.7.52**; the source changelog documents releases through **0.7.52**.
+> Core architecture and status pages were reconciled against the source tree on **2026-12-06**.
 
 Cross-vendor GPU discovery and integration components for Linux; operational support is capability-dependent.
 
@@ -23,7 +23,7 @@ Cross-vendor GPU discovery and integration components for Linux; operational sup
 | [[docs/QUICKSTART\|Quick Start]] | Get MVGAL running in 5 minutes |
 | [[docs/INSTALL\|Installation]] | Full installation guide (COPR, Secure Boot, config) |
 | [[docs/SECURE_BOOT\|Secure Boot & MOK]] | MOK enrollment for Secure Boot systems |
-| [[docs/CHANGELOG\|Changelog]] | Release history through v0.7.50 |
+| [[docs/CHANGELOG\|Changelog]] | Release history through v0.7.52 |
 | [[docs/STATUS\|Project Status]] | What is verified, and what is not |
 
 ## 📖 Reference
@@ -33,7 +33,7 @@ Cross-vendor GPU discovery and integration components for Linux; operational sup
 | [[docs/ARCHITECTURE\|Architecture]] | System architecture overview |
 | [[docs/CODEBASE\|Codebase Map]] | Directory map and subsystem ownership |
 | [[docs/DESIGN\|Design Document]] | Design decisions, and which ones shipped |
-| [[docs/API\|API Reference]] | Public C API reference (33 headers) |
+| [[docs/API\|API Reference]] | Public C API reference (34 headers) |
 | [[docs/MEMORY\|Memory Management]] | Transfer paths, allocation, and what is not implemented |
 | [[docs/STRATEGIES\|Scheduling Strategies]] | The 13 public strategy identifiers |
 | [[docs/POWER_MANAGEMENT\|Power Management]] | Power, DVFS, thermal |
@@ -41,6 +41,30 @@ Cross-vendor GPU discovery and integration components for Linux; operational sup
 | [[docs/BUILD\|Build Guide]] | Build from source (CMake, Meson, Cargo, DKMS) |
 | [[docs/TROUBLESHOOTING\|Troubleshooting]] | Common issues and fixes |
 | [[docs/STEAM_INTEGRATION\|Steam/Proton]] | Steam integration, and what is dormant |
+
+## 🔍 What's New in 0.7.52
+
+> [!tip]
+> The summary below follows the source changelog. For full details see [[docs/CHANGELOG|Changelog]].
+
+**v0.7.52 is a toolchain/language and scheduler-correctness release.** The `.mvg` language gained a real multi-paradigm host layer: immutable `let`, expression-bodied functions, `|>` pipelines, flat `struct` records with UFCS method syntax (`v.length()` → `length(v)`), declarative `select ... from gpus` queries and a tree-walking `@host` interpreter (`mvgalc run`). `.mvgt` tests with `expect = run` now execute assertions, including host-only modules that need no kernel entry point. The EBNF/semantics reference is `docs/MVGAL_LANGUAGE.md` in the source tree.
+
+**Scheduler projections are now size-aware.** The daemon's throughput projection fits elapsed time against element count per GPU/API instead of blending measurements from different workload sizes with one EWMA (the old projection could over-estimate a 33M-element run by ~20x). Stencil projections use whole K-step totals, and a coverage guard refuses to extrapolate a sample more than one power-of-two away from the target. Verified on the three-GPU host: projected split 322–325 ms vs 403 ms measured; projected single 234–240 ms vs 296 ms measured.
+
+**Toolchain/config correctness:** `check`/`ir`/`compile`/`build` now merge `struct`/global declarations and `@include` provenance everywhere; multi-input commands share one include-visit set; `sdk.*` keys resolve to documented tool paths inside the SDK root and missing tools are hard errors; `mvgalc ir` emits the `source` provenance record; and `shader.stage`, `shader.target`, `linker.strip`, `linker.dedup` and `platform.libdir` are enforced rather than silently ignored. Tools-only CMake configurations no longer fail to link `mvgal-media`.
+
+**Media/VA-API hardening:** `test_gst_vaapi_route.sh` proves GStreamer `va` H.264 decode placement under `LD_PRELOAD` in both directions (forced onto an H.264-capable node decodes; forced onto the decode-incapable AMD node fails; auto completes). `vaapi_wrapper` now resolves real libva symbols by dlopening `libva.so.2`/`libva-drm.so.2` when `dlsym(RTLD_NEXT)` fails (GStreamer loads plugins `RTLD_LOCAL`). `test_dmabuf_timeline` adds ordered cross-vendor timeline-semaphore validation: AMD→Intel completes 8/8 rounds on the bench; NVIDIA/Mesa timeline-fd interop is rejected by the drivers. CUDA launch config now respects `cuFuncGetAttribute` max threads/block, and the Vulkan backend reads SPIR-V `OpExecutionMode LocalSize` for dispatch group counts.
+
+## 🔍 What's New in 0.7.51
+
+> [!tip]
+> The summary below follows the source changelog. For full details see [[docs/CHANGELOG|Changelog]].
+
+**v0.7.51 lands the `mvgalc` custom toolchain and the media placement stack.** `src/toolchain/` is a C++20 compiler (`mvgalc`) for the `.mvg*` family: parser, semantic analysis, IR, lowering, and PTX/cubin/fatbin, LLVM IR/AMDGPU, SPIR-V/GEN, OpenCL C and MUSA backends, with strict schemas for all 33 `.mvgal-*` configuration extensions and device probing/weighted planning. Source docs: `MVGALC.md`, `MVGAL_LANGUAGE.md`, `MVGAL_CONFIG.md`, `MVGAL_PIPELINE.md`, `MVGAL_BACKENDS.md`, `MVGAL_EXTENDING.md`.
+
+**Media placement is real, not aspirational.** `include/mvgal/mvgal_media.h` + `src/userspace/media/` probe VA-API profiles/entrypoints per DRM render node and sysfs display topology; the planner filters by codec/direction, honours exclusion masks and score ceilings, breaks ties deterministically and reports impossible requests with a reason. `mvgal-media` (`list`, `plan`, `--json`, `--mode split`, `--exclude`, `--max-score`, `--width/--height`) exits 0/1/2 for placement found / no capable GPU / usage-or-probe error. `libmvgal_vaapi.so` routes `vaGetDisplayDRM()` to the selected node (`MVGAL_VAAPI_TARGET=auto|decode|encode|index:N|node:PATH`; `MVGAL_VAAPI_ROUTE=0` keeps the app node). Operator overrides are grant-only via `MVGAL_MEDIA_OPERATOR_CAPS` / `mvgal_media_apply_operator_caps()`.
+
+**Honest limits recorded:** there is no unified VA-API device, one stream is not split across GPUs, VA surfaces do not move between vendors, only the DRM display path is intercepted, NVENC is not routed, and split shares are round-robin rather than throughput-weighted. OBS/GStreamer routing beyond the tested FFmpeg/GStreamer `va` paths is not claimed.
 
 ## 🔍 What's New in 0.7.50
 
@@ -300,8 +324,8 @@ boundaries.
 
 ## ⚠️ Read Before Relying on a Feature
 
-The following implementation limits were checked against the 0.7.50 source
-tree on **2026-11-29**. Build presence and API declarations do not prove device
+The following implementation limits were checked against the 0.7.52 source
+tree on **2026-12-06**. Build presence and API declarations do not prove device
 execution support.
 
 | Area | Current boundary | Page |

@@ -1,15 +1,15 @@
 ---
 tags: [mvgal, hardware, compatibility, reference]
 aliases: [Hardware Compatibility, Hardware]
-mvgal_version: "0.7.50"
-mvgal_verified: 2026-11-29
+mvgal_version: "0.7.52"
+mvgal_verified: 2026-12-06
 mvgal_role: reference
 mvgal_order: 12
 ---
 
 # MVGAL Hardware Compatibility
 
-> Source metadata is **0.7.50**; the source changelog documents releases through **0.7.50**. This page describes discovery and probed interfaces, not certification of GPU workload execution.
+> Source metadata is **0.7.52**; the source changelog documents releases through **0.7.52**. This page describes discovery and probed interfaces, not certification of GPU workload execution.
 
 ## GPU discovery
 
@@ -87,3 +87,10 @@ The source tree's `docs/AUDIT_2026-11-22.md` and `docs/TEST_REPORT.md` plus `doc
 The source tree's `docs/BENCHMARKS.md` records the first real microbenchmark run (`mvgal-microbench`, 2026-11-28, kernel 7.3.6-300.fc45, NVIDIA driver 620.73.04, same three-GPU host): 6 ordered GPU-pair transfers measured PASS with integrity hashes — `cpu-staged` 10.6–12.6 GiB/s, `dmabuf-pair` 4.4–5.3 GiB/s on the two measured-PASS AMD-exporter pairs, 64 B round-trip latency 3.9–8.6 µs, and a 61 ns mean userspace fence round trip. The bench also exposed and now gates a DMA-BUF GPU→GPU copy corruption fix (short splice transfers reporting success). These are **library-path** numbers, not titled-game results; `microbench_matrix` gates integrity only, never throughput.
 
 The source changelog's 0.7.50 entry records the first measured **stencil** runs on the same three-vendor host (`test_stencil_dispatch`, 2026-11-29): 1M elements over 20 steps partitioned across AMD RX 6400, NVIDIA RTX 3050 and Intel Arc A380 verifies against the CPU reference with max absolute error 0 and 120 halo values exchanged; 8M elements over 50 steps likewise. The prefix-scan primitive (`test_prefix_scan`, 1238 assertions) is exact-integer checked but is a userspace library path, not a daemon dispatch. Frame pacing (`test_frame_pacer`, `test_vulkan_present_pacing`) is verified with a real headless swapchain through the layer on this host.
+
+The source tree's `docs/TESTING.md` and `docs/hardware_logs/2026-12-05/` record the 0.7.52 pass on the same three-vendor host (kernel 7.3.6-300.fc45, Fedora 45, GCC 16.2.1): CTest **78 tests: 77 passed, 1 skipped (`hotplug_real`), 0 failed**, and the custom toolchain suite **125 passed / 0 failed / 0 skipped** including compile+run `.mvgt` cases on the real GPUs. Two media/synchronization measurements matter for compatibility planning:
+
+- **VA-API routing is real but narrow** (`test_gst_vaapi_route.sh`, 7/7): a GStreamer `va` H.264 decode under `LD_PRELOAD=libmvgal_vaapi.so` completes when routed to an H.264-capable render node and fails when forced onto the decode-incapable AMD node; auto mode completes. This proves display-placement routing for the tested FFmpeg/GStreamer `va` path only — not OBS, not NVENC, not VA surface transfer between vendors.
+- **Cross-vendor timeline semaphores are not portable** (`test_dmabuf_timeline`): AMD→Intel completes 8/8 timeline-ordered rounds with no queue-idle and no host fence wait; every NVIDIA-involving pair fails at semaphore-fd import (`VK_ERROR_INITIALIZATION_FAILED`/`VK_ERROR_UNKNOWN`), and Intel-export dma-buf import fails as the earlier pair matrix recorded. Treat timeline-fd cross-vendor sync as AMD→Intel-only on this bench.
+
+The same pass re-measured stencil projection (`benchmarks/results/2026-12-05-stencil-projection.txt`): projected split 322–325 ms vs 403 ms measured and projected single 234–240 ms vs 296 ms measured at 33,554,432 elements/16 steps — the pool still lost to best-single on this benchmark, and the earlier `bench_stencil.sh` 1.25–1.80x slower split result stands as the honest multi-GPU stencil number.

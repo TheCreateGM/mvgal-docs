@@ -1,8 +1,8 @@
 ---
 tags: [mvgal, docs, index]
 aliases: [Home, Index]
-mvgal_version: "0.7.50"
-mvgal_verified: 2026-11-29
+mvgal_version: "0.7.52"
+mvgal_verified: 2026-12-06
 mvgal_role: index
 ---
 
@@ -10,7 +10,7 @@ mvgal_role: index
 
 Documentation for **MVGAL**, an experimental Linux project for multi-vendor GPU discovery, capability reporting, workload coordination and API-specific integrations.
 
-> These pages describe source version **0.7.50**. The project is not a universal transparent multi-GPU driver. Device ownership stays with native vendor drivers, and actual operation support depends on build options and runtime capability probes.
+> These pages describe source version **0.7.52**. The project is not a universal transparent multi-GPU driver. Device ownership stays with native vendor drivers, and actual operation support depends on build options and runtime capability probes.
 
 ## Read the documentation
 
@@ -21,7 +21,7 @@ Documentation for **MVGAL**, an experimental Linux project for multi-vendor GPU 
 - [Hardware Compatibility](docs/HARDWARE_COMPATIBILITY.md) · [Steam / Proton](docs/STEAM_INTEGRATION.md) · [Power](docs/POWER_MANAGEMENT.md)
 - [Project Status](docs/STATUS.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Changelog](docs/CHANGELOG.md) · [Secure Boot](docs/SECURE_BOOT.md)
 
-The source repository is organized around a Linux kernel module (`kernel/`), public interfaces (`include/mvgal/`), userspace APIs and integrations (`src/userspace/`), the C++ daemon (`runtime/daemon/`), Rust components (`safe/` and `runtime/safe/`), tools, bindings, compatibility helpers and package recipes. See the [Codebase Map](docs/CODEBASE.md) for details.
+The source repository is organized around a Linux kernel module (`kernel/`), public interfaces (`include/mvgal/`), userspace APIs and integrations (`src/userspace/`), the C++ daemon (`runtime/daemon/`), the C++20 `mvgalc` toolchain (`src/toolchain/`), Rust components (`safe/` and `runtime/safe/`), tools, bindings, compatibility helpers and package recipes. See the [Codebase Map](docs/CODEBASE.md) for details.
 
 ## Current implementation limits
 
@@ -32,8 +32,11 @@ The source repository is organized around a Linux kernel module (`kernel/`), pub
 - Synthetic GPU topologies are a userspace test fixture; they do not create hardware or establish physical multi-vendor validation.
 - The source changelog's 0.7.24 known-issues note records that the PCI enumeration use-after-free fix is source-verified only and still needs a clean-boot check on the host where it was found; the 2026-10-25 bench run does not substitute for that check on the affected machine.
 
-## Recent source changes (through v0.7.50)
+## Recent source changes (through v0.7.52)
 
+- **`mvgalc` toolchain and language layer (v0.7.51–v0.7.52)** — a C++20 compiler in `src/toolchain/` parses `.mvg*` sources, type-checks them, emits typed IR and the MVGAL virtual ISA, and lowers to PTX/cubin/fatbin, LLVM IR/AMDGPU, SPIR-V/GEN, OpenCL C and MUSA. It ships strict schemas for all 33 `.mvgal-*` configuration extensions, device probing and weighted/aligned chunk planning, plus a `@host` interpreter (`mvgalc run`), expression-bodied functions, immutable `let`, `|>` pipelines, host-only `struct` records with UFCS methods and `select ... from gpus` queries. Executable `.mvgt` tests now run `expect = run` assertions. The source docs are `MVGALC.md`, `MVGAL_LANGUAGE.md`, `MVGAL_CONFIG.md`, `MVGAL_PIPELINE.md`, `MVGAL_BACKENDS.md` and `MVGAL_EXTENDING.md`.
+- **Media placement and VA-API routing (v0.7.51–v0.7.52)** — `include/mvgal/mvgal_media.h`, `src/userspace/media/` and the `mvgal-media` tool probe VA-API profiles/entrypoints per DRM render node and plan codec/direction placement with exclusion masks, score ceilings and deterministic ties. `libmvgal_vaapi.so` now routes `vaGetDisplayDRM()` to the selected render node (`MVGAL_VAAPI_TARGET`, `MVGAL_VAAPI_ROUTE=0` opts out); operator overrides come from `MVGAL_MEDIA_OPERATOR_CAPS`. A GStreamer `va` H.264 decode test proves placement in both directions, and `test_dmabuf_timeline` measures cross-vendor timeline-semaphore ordering (AMD→Intel passes on the bench; NVIDIA/Mesa timeline-fd interop is rejected by the drivers).
+- **Scheduler projection and toolchain correctness (v0.7.52)** — daemon throughput projection now fits elapsed time per GPU/API and element count instead of blending different workload sizes, uses whole K-step stencil totals, and refuses extrapolation beyond one power-of-two. `mvgalc` module merging now keeps structs/globals/include provenance across `check`/`ir`/`compile`/`build`, shares one include-visit set for multi-input commands, resolves `sdk.*` keys to real tool paths, and enforces `shader.stage`/`shader.target`/`linker.strip`/`linker.dedup`/`platform.libdir` semantics.
 - **Stencil and prefix-scan primitives, real frame pacing (v0.7.50)** — the cross-GPU **stencil** aggregation primitive lands halo exchange as a first-class contract (`mvgal_stencil.h`/`.c`, radius ≤ 8, ZERO/CLAMP/WRAP boundaries, multi-iteration Jacobi stepping, per-run halo statistics; `AUTO_STENCIL_1D` plus OpenCL/Vulkan SPIR-V/CUDA PTX backends, `mvgal-exec --op stencil`), and the **prefix-scan** primitive adds the standard three-phase distributed scan (`mvgal_scan.h`/`.c`). The Vulkan layer now intercepts `vkQueuePresentKHR`, so `MVGAL_FRAME_PACING=1` holds presents on a refresh-aligned slot for the first time (`MVGAL_REFRESH_HZ` → DRM mode → 60 Hz); the frame pacer is a shared static library with a synchronous `mvgal_fp_acquire_slot()` API. `mvgal restore-power-limits` restores driver-default power caps; `mvgal-caps` indexes devices by DRM card number; `scripts/mvgal_sbom.py` emits CycloneDX/SPDX SBOMs and `scripts/mvgal-dist.sh` builds the deterministic release tarball. Notable fixes: Go `go.mod` restored, RPM/PKGBUILD source-archive builds repaired, a 10 ms IPC read throttle removed, GPU enumeration sorted by DRM card, Vulkan layer manifest `library_path` templated, power-curve caps clamped to driver range with restore-on-disable, and stale `mvgal_icd.json` cleanup extended to all loader-scanned dirs.
 - **Verification, bindings and consumer packaging (v0.7.49)** — `mvgal-microbench` measures real cross-GPU bandwidth/latency/fence sync (and exposed a DMA-BUF copy corruption, now fixed); `mvgal-caps` reports display ownership; ctest `proton_smoke` validates a Win32 Vulkan app under Proton Experimental and `cuda_compute_smoke` verifies the CUDA wrapper; Ruby/Java bindings were ported to the JSON protocol and Node.js got a pure-JS client (`bindings_smoke`: 6 pass / 8 skip); `find_package(MVGAL)`, Conan 2 and Bazel bzlmod consumers work; `MVGAL_THERMAL_AWARE`/`MVGAL_POWER_AWARE`/`MVGAL_REPLICATE_THRESHOLD` genuinely override config; `mvgal_coherency_*` and the `mvgal_power_curve_*`/`mvgal_psu_*` library functions are now implemented; the kernel `GET_CAPS` ioctl publishes `p2p_matrix`; and the 32-bit build is verified.
 - **Power control surfaces, PSU budget, JSON IPC and cross-API dispatch (v0.7.48)** — the daemon gained hardware-verified fan control (`pwm1`/`pwm1_enable`, opt-in ownership, per-GPU hysteresis curves), amdgpu voltage-offset control (`pp_od_clk_voltage`, read-verify), and PCI runtime-PM parking reported from the kernel's `power_state`; a system-wide PSU power-budget manager allocates `capacity × (100 − margin) − reserve` across GPUs with slew-limited, read-back-verified caps. The daemon now speaks a JSON control protocol (`'MVGJ'`, 17 methods) alongside the native `'MVGL'` binary protocol — the supported path for language bindings, with Go/Rust/Python bindings verified on the live three-vendor daemon. Cross-API dispatch (`api=AUTO`) resolves each workload chunk to the best-measured backend per GPU (OpenCL C/SPIR-V, Vulkan SPIR-V, CUDA PTX). A kernel NULL dereference that killed the daemon on any memory-allocation request was fixed (uninitialised memory manager → `kmem_cache_alloc` on a NULL cache), the library's DMA-BUF P2P label now requires a measured PASS, and WoW64 fs-redir / DLL-shim compat plumbing landed.
@@ -72,7 +75,7 @@ The source repository is organized around a Linux kernel module (`kernel/`), pub
 
 ## Package artifacts
 
-The [`package/`](package/README.md) directory contains version 0.7.49 RPM, DEB, AppImage, tarball and Flatpak artifacts. Verify package metadata and checksums when available; artifact presence does not establish remote publication or hardware validation. Consult the package README and artifact metadata for exact contents and verification details. Files in this repository do not update automatically, and their presence does not imply remote publication or hardware validation.
+The [`package/`](package/README.md) directory contains version 0.7.52 RPM, DEB, AppImage, tarball and Flatpak artifacts. Verify package metadata and checksums when available; artifact presence does not establish remote publication or hardware validation. Consult the package README and artifact metadata for exact contents and verification details. Files in this repository do not update automatically, and their presence does not imply remote publication or hardware validation.
 
 ## Updating the HTML site
 

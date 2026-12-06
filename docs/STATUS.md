@@ -1,8 +1,8 @@
 ---
 tags: [mvgal, status, reference]
 aliases: [Project Status, Status]
-mvgal_version: "0.7.50"
-mvgal_verified: 2026-11-29
+mvgal_version: "0.7.52"
+mvgal_verified: 2026-12-06
 mvgal_role: reference
 mvgal_order: 5
 ---
@@ -11,7 +11,19 @@ mvgal_order: 5
 
 ## Source version
 
-The source repository reports **0.7.50** in CMake, Cargo and the generated public version header. The source changelog has entries through **0.7.50**. This documentation snapshot was reconciled against that source on 2026-11-29. Package publication and physical hardware validation are separate questions; a successful build or installed artifact does not establish runtime support.
+The source repository reports **0.7.52** in CMake, Cargo, Meson, Conan and the generated public version header. The source changelog has entries through **0.7.52**. This documentation snapshot was reconciled against that source on 2026-12-06. Package publication and physical hardware validation are separate questions; a successful build or installed artifact does not establish runtime support.
+
+## v0.7.52 toolchain/language and scheduler-correctness updates
+
+v0.7.52 extends the `.mvg` language into a real multi-paradigm host layer without pretending to be a general-purpose OO runtime: immutable `let`, expression-bodied functions, `|>` pipelines, flat `struct` records with uniform-function-call method syntax, declarative `select ... from gpus` queries and a tree-walking `@host` interpreter (`mvgalc run`). `.mvgt` tests with `expect = run` now execute assertions, including host-only modules that need no kernel entry point; the normative EBNF/semantics reference is source `docs/MVGAL_LANGUAGE.md`. The daemon's throughput projection is now size-aware: it fits elapsed time against element count per GPU/API instead of blending measurements from different workload sizes, uses whole K-step stencil totals, and refuses to extrapolate a sample more than one power-of-two away from the target. On the three-GPU bench the re-measure projected 322–325 ms split vs 403 ms measured and 234–240 ms single vs 296 ms measured.
+
+The same release fixes toolchain correctness (`struct`/global/include-provenance merging across `check`/`ir`/`compile`/`build`, one include-visit set for multi-input commands, `sdk.*` keys resolving to real tool paths, `mvgalc ir` emitting `source` provenance, enforced `shader.stage`/`shader.target`/`linker.strip`/`linker.dedup`/`platform.libdir`), media/VA-API routing (`vaGetDisplayDRM` placement, libva symbol fallback for GStreamer's `RTLD_LOCAL` plugin loading, corrected VAEntrypoint/profile constants), cross-vendor timeline-semaphore measurement (`test_dmabuf_timeline`: AMD→Intel 8/8 rounds; NVIDIA/Mesa timeline-fd interop rejected by the drivers), CUDA launch clamping to `cuFuncGetAttribute` max threads/block, and Vulkan dispatch sizing from SPIR-V `OpExecutionMode LocalSize`. Source test evidence for 2026-12-05: CTest 77 passed / 1 skipped (`hotplug_real`) / 0 failed, toolchain suite 125 passed. See [Changelog](CHANGELOG.md) § v0.7.52.
+
+## v0.7.51 custom toolchain and media-placement updates
+
+v0.7.51 lands `mvgalc`, a C++20 custom compiler in `src/toolchain/` for the `.mvg*` family: parser, semantic analysis, IR, lowering, and PTX/cubin/fatbin, LLVM IR/AMDGPU, SPIR-V/GEN, OpenCL C and MUSA backends, with strict schemas for all 33 `.mvgal-*` configuration extensions and device probing/weighted planning. It is a compiler and planner, not a transparent driver: it emits real vendor inputs and invokes vendor tools when present, but does not load GPU drivers or replace daemon scheduling. Source docs: `MVGALC.md`, `MVGAL_LANGUAGE.md`, `MVGAL_CONFIG.md`, `MVGAL_PIPELINE.md`, `MVGAL_BACKENDS.md`, `MVGAL_EXTENDING.md`.
+
+The same release replaces the aspirational video path with a real media placement stack: `include/mvgal/mvgal_media.h`, `src/userspace/media/` and `tools/mvgal-media.c` probe VA-API profiles/entrypoints per DRM render node plus sysfs display topology, and the planner filters by codec/direction, honours exclusion masks and score ceilings, breaks ties deterministically and reports impossible requests with a reason. `libmvgal_vaapi.so` routes `vaGetDisplayDRM()` to the selected node (`MVGAL_VAAPI_TARGET`, `MVGAL_VAAPI_ROUTE=0` opts out); operator overrides are grant-only via `MVGAL_MEDIA_OPERATOR_CAPS`. Honest limits: no unified VA-API device, no cross-GPU stream split, no VA surface movement between vendors, only the DRM display path is intercepted, NVENC is not routed, and split shares are round-robin rather than throughput-weighted. `test_media_plan` covers the planner (81 assertions after operator-override additions); Meson parity was added for `libmvgal_media`/`mvgal-media`/`test_media_plan`. See [Changelog](CHANGELOG.md) § v0.7.51.
 
 ## v0.7.50 aggregation-primitive and presentation-path updates
 
@@ -71,7 +83,7 @@ v0.7.44 adds CUDA, Vulkan, and SYCL daemon backend implementations/slots plus he
 
 ## What the code provides
 
-The source includes a Linux DRM-facing kernel module, GPU discovery and capability reporting, a userspace library/API, the `mvgald` runtime daemon, several API integration targets, management/diagnostic tools, Rust safety crates, language bindings, UI sources, tests and distribution packaging definitions. Exact components depend on build options, dependency discovery and package selection.
+The source includes a Linux DRM-facing kernel module, GPU discovery and capability reporting, a userspace library/API, the `mvgald` runtime daemon, the `mvgalc` `.mvg*` toolchain, media placement (`mvgal_media`/`mvgal-media`/`libmvgal_vaapi`), several API integration targets, management/diagnostic tools, Rust safety crates, language bindings, UI sources, tests and distribution packaging definitions. Exact components depend on build options, dependency discovery and package selection.
 
 v0.7.43 makes the Vulkan ICD build on systems whose headers predate Vulkan
 1.3. `src/userspace/vulkan_icd/CMakeLists.txt` only ran its compile check
@@ -227,12 +239,14 @@ The 0.7.23–0.7.24 releases mainly fixed correctness and observability issues f
 - API interception, strategy identifiers and memory APIs do not prove safe work distribution. Correctness depends on workload/API semantics, available backend operations and probed capabilities.
 - DMA-BUF/P2P paths depend on the device pair and driver support. Host staging is the fallback where supported by the particular userspace path.
 - Moore Threads and Adreno adapters and Windows/Steam compatibility code are experimental integration surfaces. Treat each as unvalidated until the exact hardware, driver and workload path has been exercised.
+- `mvgalc` compiles `.mvg*` sources and can run host-only `@host` code, but GPU execution still depends on installed vendor toolchains/drivers and the daemon/backend paths; it is not a transparent driver replacement.
+- Media placement chooses a render node for VA-API jobs; it does not create a unified VA-API device, move VA surfaces between vendors, route NVENC, or guarantee OBS/GStreamer compatibility beyond the tested paths.
 
 ## Build and validation
 
 CMake is the primary broad build; Meson and Cargo cover separate portions. Optional dependencies and build switches determine which targets exist. Unit/integration tests, synthetic topology, successful package builds and physical multi-vendor validation provide different evidence and should be reported separately. The synthetic topology backend is a test fixture and does not create devices.
 
-The source test table records 55 PASS / 1 SKIP across 56 ctest entries in the 2026-11-22 assessment pass (`build_assess`), including the new `auto_dispatch`, `memory_alloc_e2e`, `test_fan_vf_control`, `test_fan_vf_e2e`, `test_pci_parking`, `test_pci_parking_e2e`, `test_psu_budget`, `test_power_budget_runtime`, `test_dmabuf_measured_gating`, `test_fs_redir` and `test_dll_shim`; `hotplug_real` reports SKIP without pkexec/spare-GPU prerequisites by design. The 2026-11-21 pass on the same three-vendor host recorded 43/43 including `user_kernel`, `test_dmabuf_pairs` (the honest measured pair matrix — 2 PASS / 4 FAIL, expected), `hotplug_e2e`, `test_ccl`, the shader-backend tests and the `mvgal-caps` suite; the 2026-11-14 pass recorded 32/32. These are bench results for that host, not a universal hardware claim — see [Hardware Compatibility](HARDWARE_COMPATIBILITY.md) for the measured pair matrix.
+The 2026-12-05 pass on the same three-vendor host (kernel 7.3.6-300.fc45, Fedora 45, GCC 16.2.1) records CTest **78 tests: 77 passed, 1 skipped (`hotplug_real`), 0 failed** and the custom toolchain suite **125 passed / 0 failed / 0 skipped**, including compile+run `.mvgt` cases on the real GPUs. It also records `test_gst_vaapi_route.sh` (7/7) and `test_dmabuf_timeline` (AMD→Intel 8/8 timeline-ordered rounds; NVIDIA/Mesa timeline-fd interop rejected). The source test table records 55 PASS / 1 SKIP across 56 ctest entries in the 2026-11-22 assessment pass (`build_assess`), including the new `auto_dispatch`, `memory_alloc_e2e`, `test_fan_vf_control`, `test_fan_vf_e2e`, `test_pci_parking`, `test_pci_parking_e2e`, `test_psu_budget`, `test_power_budget_runtime`, `test_dmabuf_measured_gating`, `test_fs_redir` and `test_dll_shim`; `hotplug_real` reports SKIP without pkexec/spare-GPU prerequisites by design. The 2026-11-21 pass on the same three-vendor host recorded 43/43 including `user_kernel`, `test_dmabuf_pairs` (the honest measured pair matrix — 2 PASS / 4 FAIL, expected), `hotplug_e2e`, `test_ccl`, the shader-backend tests and the `mvgal-caps` suite; the 2026-11-14 pass recorded 32/32. These are bench results for that host, not a universal hardware claim — see [Hardware Compatibility](HARDWARE_COMPATIBILITY.md) for the measured pair matrix.
 
 The 2026-11-14 validation pass on the same three-vendor host (kernel 7.3.3-300.fc45, Fedora 45, Mesa 26.2.6, NVIDIA driver 620.70.06) records `ctest` 32/32 passed (7.94 s) in `build_check` and 30/30 (7.85 s) in `build_output`, plus a per-GPU × per-API dispatch matrix: OpenCL, CUDA and Vulkan all `COMPLETE` on the NVIDIA GPU; Vulkan `COMPLETE` on the Intel Arc A380 and AMD RX 6400 with OpenCL also complete there; CUDA pinned to non-NVIDIA GPUs returns an honest `ERROR (error_code=6)` rather than faking success. The new `daemon_dispatch` test exercises real daemon IPC dispatch for all three backends including element-range partitioning across physical GPUs. The SYCL backend remains an honest stub — no oneAPI runtime exists on the host. This is dated bench evidence for that host, covering only the embedded reference kernel, not arbitrary workloads, graphics paths, DMA-BUF/P2P transfers, hotplug, or MTT hardware.
 
@@ -240,7 +254,7 @@ The source changelog's 0.7.24 known-issues entry records a PCI enumeration refer
 
 ## Package state
 
-This docs repository's `package/` directory contains **0.7.49** RPM, DEB, AppImage, tarball and Flatpak artifacts — built before the 0.7.50 release bump, so they do not include the stencil/scan primitives, the `vkQueuePresentKHR` pacing path, `restore-power-limits`, the SBOM tooling or the 0.7.50 fixes. The `mvgal-packages` Jenkins run produced the multi-format artifacts covering `fedora-43/44/45`, `fedora-eln`, `fedora-rawhide`, `rhel` and `epel` 8–10, `almalinux-9/10`, `almalinux-kitten-10`, `centos-stream-8/9/10`, `amazonlinux-2023/2027`, `opensuse-leap-16.0`, `opensuse-tumbleweed`, `mageia-9/10` and `openeuler-22.03/24.03` on x86_64 and aarch64. Chroots that cannot build for environmental reasons — `openeuler-20.03` (CMake 3.17), `mageia-8` (end of life), `mageia-cauldron` (mirror failures), `epel-7`/`rhel-7` (archive gone), `centos-stream+epel-next-8` (unreachable metadata) and `custom-1` (empty chroot) — were removed from the project instead of being left permanently red. Its package README and individual manifests should be consulted for exact contents. Presence here does not establish that a remote repository has published the same version or that the artifacts have passed hardware validation.
+This docs repository's `package/` directory contains **0.7.52** RPM, DEB, AppImage, tarball and Flatpak artifacts matching the documented source version. The `mvgal-packages` Jenkins run produced the multi-format artifacts covering `fedora-43/44/45`, `fedora-eln`, `fedora-rawhide`, `rhel` and `epel` 8–10, `almalinux-9/10`, `almalinux-kitten-10`, `centos-stream-8/9/10`, `amazonlinux-2023/2027`, `opensuse-leap-16.0`, `opensuse-tumbleweed`, `mageia-9/10` and `openeuler-22.03/24.03` on x86_64 and aarch64. Chroots that cannot build for environmental reasons — `openeuler-20.03` (CMake 3.17), `mageia-8` (end of life), `mageia-cauldron` (mirror failures), `epel-7`/`rhel-7` (archive gone), `centos-stream+epel-next-8` (unreachable metadata) and `custom-1` (empty chroot) — were removed from the project instead of being left permanently red. Its package README and individual manifests should be consulted for exact contents. Presence here does not establish that a remote repository has published the same version or that the artifacts have passed hardware validation.
 
 ## Further reading
 

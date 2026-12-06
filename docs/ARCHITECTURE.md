@@ -1,15 +1,15 @@
 ---
 tags: [mvgal, architecture, reference]
 aliases: [Architecture]
-mvgal_version: "0.7.50"
-mvgal_verified: 2026-11-29
+mvgal_version: "0.7.52"
+mvgal_verified: 2026-12-06
 mvgal_role: reference
 mvgal_order: 6
 ---
 
 # MVGAL Architecture
 
-This page describes the 0.7.50 source tree. MVGAL is an experimental coordinator and integration layer, not a replacement GPU driver or a transparent way to combine arbitrary GPUs.
+This page describes the 0.7.52 source tree. MVGAL is an experimental coordinator and integration layer, not a replacement GPU driver or a transparent way to combine arbitrary GPUs.
 
 ## Main components
 
@@ -17,7 +17,8 @@ This page describes the 0.7.50 source tree. MVGAL is an experimental coordinator
 |---|---|---|
 | Public interfaces and UAPI | `include/mvgal/` | Public C headers, ioctl structures, capability bits, scheduler and memory API contracts |
 | Kernel modules | `kernel/` | DRM device/UAPI, PCI discovery, runtime capability reporting, sysfs, sync and vendor adapters; the native vendor driver retains GPU ownership |
-| Userspace core | `src/userspace/` | GPU discovery, C API, scheduler policies, memory helpers, transports, API interception and test topology backend |
+| Userspace core | `src/userspace/` | GPU discovery, C API, scheduler policies, memory helpers, transports, API interception, media placement and test topology backend |
+| Custom toolchain | `src/toolchain/` | `mvgalc` compiler for `.mvg*` sources: parser, sema, IR, VISA and vendor backends (v0.7.51) |
 | Runtime daemon | `runtime/daemon/` | `mvgald`: device registry, kernel-device client, IPC and D-Bus, scheduler, memory/power managers, metrics, NVML and Steam profile loading |
 | Rust components | `safe/`, `runtime/safe/` | Fence, memory-safety and capability helpers; workspace crates and the daemon-facing wrapper are separate source areas |
 | Applications and tools | `tools/`, `src/monitoring/`, `ui/` | CLI and diagnostic tools, optional monitoring/exporter and optional Qt dashboard |
@@ -42,9 +43,15 @@ flowchart TD
 
 This is a map of control and reporting paths, not a claim that every API submits work through the daemon. API integrations and build targets are conditional, and each operation depends on the capabilities observed on the host.
 
-## Workload execution boundary (v0.7.43–v0.7.50)
+## Workload execution boundary (v0.7.43–v0.7.52)
 
 The daemon exposes a backend abstraction for workload execution, with OpenCL, CUDA, Vulkan and mock implementations plus a SYCL slot. Requests flow through the scheduler and daemon control surfaces (IPC and D-Bus) to that backend. The mock backend supports software-path development and scheduler exercise; it does not execute on a physical GPU. OpenCL execution depends on a usable OpenCL runtime and relevant device capabilities; the CUDA backend loads the CUDA driver dynamically and submits a reference PTX kernel (NVIDIA-only). Since v0.7.45 the Vulkan backend is a real compute path: it creates a `VkDevice` per PCI-BDF-matched `VkPhysicalDevice`, compiles an embedded SPIR-V reference kernel, stages inputs through host-visible `VkDeviceMemory`, submits to a compute queue, waits on a `VkFence`, and CPU-validates the output — validated on AMD RADV, NVIDIA proprietary and Intel Mesa including element-range partitioning across GPUs. Its Vulkan structs come from the system `vulkan/vulkan.h` at compile time while entry points are resolved via dlopen, so there is no link-time dependency and no Vulkan-header-less build gets a stub instead of a crash. The SYCL slot still depends on a compatible oneAPI/DPC++ environment and remains an honest stub where none exists. The scheduler also has a partition planner for distributing workloads across heterogeneous GPUs; its presence does not imply all backends can execute those partitions — CUDA pinned to a non-NVIDIA GPU correctly reports an error rather than a synthetic success. Since v0.7.47 the planner weights chunks by measured per-GPU throughput (EWMA-blended samples in `partition_plan.hpp`) and projects partitioned-vs-best-single wall-clock times, falling back to the fastest single GPU when pooling would be slower — the measured Vulkan case on the bench was 1.5x–2.8x slower pooled. The same release added the pooled user-kernel path: clients submit OpenCL C / SPIR-V / PTX sources over the daemon's `SUBMIT_KERNEL` IPC message, the daemon compiles per device and splits the element range by the measured weights, and `mvgal-run` exposes it with `--verify`/`--reduce`; `DeviceRegistry` now detects GPU hotplug/loss and rebalances queued work, dedupes PCI functions correctly, and `MemoryManager` consults a measured directional DMA-BUF pair table (`/etc/mvgal/dmabuf_pairs.conf`) before attempting direct cross-GPU imports. `mvgal-doctor` reports the detected environment and backend status, `mvgal-exec` exercises the daemon submission path (`--api vulkan` added in v0.7.45), `mvgal-caps` (v0.7.47) reports per-device API reachability with provenance, and since v0.7.46 `mvgal doctor`, `mvgal verify` and `mvgal test` wrap the diagnostics. v0.7.48 added **cross-API dispatch**: a workload submitted with `WorkloadApi::AUTO` has each chunk resolved per GPU to the best-measured-throughput backend that can consume the program form (OpenCL C / OpenCL-environment SPIR-V, Vulkan SPIR-V, or CUDA PTX), with the resolution recorded per chunk and reported in `WORKLOAD_REPORT`; `mvgal-exec --api auto --partition` and `mvgal-run --auto` (multi-form `--kernel`/`--spirv`/`--ptx` over the v2 64-byte `SUBMIT_KERNEL` payload) are the clients, and a measured AUTO run on the three-vendor bench resolved chunks to OpenCL (NVIDIA), Vulkan (Intel) and OpenCL (AMD) with the pooled result matching the single-GPU reference. The same release added a **JSON control protocol** (`'MVGJ'`) alongside the native `'MVGL'` binary protocol on the daemon socket — the supported path for language bindings — plus hardware-verified fan control, voltage-offset control and PCI runtime-PM parking in `power_manager`, and a system-wide PSU power-budget allocator; see [Power Management](POWER_MANAGEMENT.md). v0.7.49 added the **device-side reduction** contract: `AUTO_REDUCE_SUM` runs a two-phase tree reduction natively on OpenCL (`opencl_reduce_kernel`), Vulkan (`vulkan_reduce_compute`, GLSL→SPIR-V with push constants) and CUDA (`cuda_reduce_kernel`, hand-written PTX), with the scheduler validating CPU-side totals per chunk (`reduce_dispatch` ctest); it also added `tools/mvgal-microbench.c` (real cross-GPU transfer bandwidth/latency/fence-sync measurement, gated by `microbench_matrix` — see the source `docs/BENCHMARKS.md`), `mvgal-caps` display-ownership reporting, `find_package(MVGAL)`/`MVGAL::mvgal_core` export, Conan 2 and Bazel bzlmod builds, `scripts/mvgal_ci.py`, and verified binding smoke tests (`bindings_smoke`). v0.7.50 added the two remaining data-parallel primitives: **prefix scan** (`include/mvgal/mvgal_scan.h`, `src/userspace/execution/mvgal_scan.c` — per-chunk local scan, host-side exclusive prefix of chunk totals, per-chunk offset; inclusive/exclusive, exact partition validation) and **stencil with halo exchange** (`include/mvgal/mvgal_stencil.h`, `mvgal_stencil.c` — radius ≤ 8, ZERO/CLAMP/WRAP boundaries, Jacobi stepping, measured halo traffic). The stencil contract runs on every backend (`AUTO_STENCIL_1D` → `OPENCL_STENCIL_KERNEL`/`VULKAN_STENCIL_COMPUTE`/`CUDA_STENCIL_KERNEL`) via `mvgal-exec --op stencil`, with the scheduler's `StencilRunExecution` resolving ghosts per step and verifying against the CPU reference; `mvgal-caps` now indexes devices by DRM card number. Separately, the Vulkan interception layer now intercepts `vkQueuePresentKHR` and, with `MVGAL_FRAME_PACING=1`, holds presents on a refresh-aligned slot — see [Steam/Proton Integration](STEAM_INTEGRATION.md). Treat reported availability as diagnostic evidence, and validate actual execution on the target hardware.
+
+## Media placement and toolchain boundary (v0.7.51–v0.7.52)
+
+`mvgal_media`/`mvgal-media` answer "which GPU should this video job use" by probing VA-API profiles/entrypoints per DRM render node and planning codec/direction placement. It is a placement layer only: no unified VA-API device, no cross-vendor VA surface transfer, no NVENC routing, and split shares are round-robin rather than throughput-weighted. `libmvgal_vaapi.so` routes `vaGetDisplayDRM()` to the selected node under `MVGAL_VAAPI_TARGET`; `MVGAL_VAAPI_ROUTE=0` keeps the application's node.
+
+`mvgalc` is a separate compiler/planner for `.mvg*` sources and IR, not a runtime scheduler replacement. It emits vendor inputs (PTX/cubin/fatbin, LLVM IR/AMDGPU, SPIR-V/GEN, OpenCL C, MUSA) and can run host-only `@host` code; GPU execution still depends on the installed vendor toolchain/driver and the daemon/backend paths described above.
 
 ## Device ownership and capability truth
 
