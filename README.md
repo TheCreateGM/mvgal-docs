@@ -1,8 +1,8 @@
 ---
 tags: [mvgal, docs, index]
 aliases: [Home, Index]
-mvgal_version: "0.7.52"
-mvgal_verified: 2026-12-06
+mvgal_version: "0.7.53"
+mvgal_verified: 2026-12-12
 mvgal_role: index
 ---
 
@@ -10,7 +10,7 @@ mvgal_role: index
 
 Documentation for **MVGAL**, an experimental Linux project for multi-vendor GPU discovery, capability reporting, workload coordination and API-specific integrations.
 
-> These pages describe source version **0.7.52**. The project is not a universal transparent multi-GPU driver. Device ownership stays with native vendor drivers, and actual operation support depends on build options and runtime capability probes.
+> These pages describe source version **0.7.53**. The project is not a universal transparent multi-GPU driver. Device ownership stays with native vendor drivers, and actual operation support depends on build options and runtime capability probes.
 
 ## Read the documentation
 
@@ -32,8 +32,9 @@ The source repository is organized around a Linux kernel module (`kernel/`), pub
 - Synthetic GPU topologies are a userspace test fixture; they do not create hardware or establish physical multi-vendor validation.
 - The source changelog's 0.7.24 known-issues note records that the PCI enumeration use-after-free fix is source-verified only and still needs a clean-boot check on the host where it was found; the 2026-10-25 bench run does not substitute for that check on the affected machine.
 
-## Recent source changes (through v0.7.52)
+## Recent source changes (through v0.7.53)
 
+- **Daemon media planning and weighted splits (v0.7.53)** — `mvgal media-plan` and the JSON `plan_media` method now answer codec/job placement through `mvgald`: the MIT daemon executes the GPL `mvgal-media` helper as a subprocess (validated argv, never a shell) and relays its plan identically on both protocols, with a native `MEDIA_PLAN` (message 80) request/response pair. `--mode split --weights gpu<i>=<w>` (or `*=<w>`, `MVGAL_MEDIA_SPLIT_WEIGHTS`) applies operator-relative weights instead of an equal division. The toolchain gained `exp2`/`log2` math builtins across the host interpreter and every backend.
 - **`mvgalc` toolchain and language layer (v0.7.51–v0.7.52)** — a C++20 compiler in `src/toolchain/` parses `.mvg*` sources, type-checks them, emits typed IR and the MVGAL virtual ISA, and lowers to PTX/cubin/fatbin, LLVM IR/AMDGPU, SPIR-V/GEN, OpenCL C and MUSA. It ships strict schemas for all 33 `.mvgal-*` configuration extensions, device probing and weighted/aligned chunk planning, plus a `@host` interpreter (`mvgalc run`), expression-bodied functions, immutable `let`, `|>` pipelines, host-only `struct` records with UFCS methods and `select ... from gpus` queries. Executable `.mvgt` tests now run `expect = run` assertions. The source docs are `MVGALC.md`, `MVGAL_LANGUAGE.md`, `MVGAL_CONFIG.md`, `MVGAL_PIPELINE.md`, `MVGAL_BACKENDS.md` and `MVGAL_EXTENDING.md`.
 - **Media placement and VA-API routing (v0.7.51–v0.7.52)** — `include/mvgal/mvgal_media.h`, `src/userspace/media/` and the `mvgal-media` tool probe VA-API profiles/entrypoints per DRM render node and plan codec/direction placement with exclusion masks, score ceilings and deterministic ties. `libmvgal_vaapi.so` now routes `vaGetDisplayDRM()` to the selected render node (`MVGAL_VAAPI_TARGET`, `MVGAL_VAAPI_ROUTE=0` opts out); operator overrides come from `MVGAL_MEDIA_OPERATOR_CAPS`. A GStreamer `va` H.264 decode test proves placement in both directions, and `test_dmabuf_timeline` measures cross-vendor timeline-semaphore ordering (AMD→Intel passes on the bench; NVIDIA/Mesa timeline-fd interop is rejected by the drivers).
 - **Scheduler projection and toolchain correctness (v0.7.52)** — daemon throughput projection now fits elapsed time per GPU/API and element count instead of blending different workload sizes, uses whole K-step stencil totals, and refuses extrapolation beyond one power-of-two. `mvgalc` module merging now keeps structs/globals/include provenance across `check`/`ir`/`compile`/`build`, shares one include-visit set for multi-input commands, resolves `sdk.*` keys to real tool paths, and enforces `shader.stage`/`shader.target`/`linker.strip`/`linker.dedup`/`platform.libdir` semantics.
@@ -75,7 +76,7 @@ The source repository is organized around a Linux kernel module (`kernel/`), pub
 
 ## Package artifacts
 
-The [`package/`](package/README.md) directory contains version 0.7.52 RPM, DEB, AppImage, tarball and Flatpak artifacts. Verify package metadata and checksums when available; artifact presence does not establish remote publication or hardware validation. Consult the package README and artifact metadata for exact contents and verification details. Files in this repository do not update automatically, and their presence does not imply remote publication or hardware validation.
+The [`package/`](package/README.md) directory contains version 0.7.53 RPM, DEB, AppImage, tarball and Flatpak artifacts. Verify package metadata and checksums when available; artifact presence does not establish remote publication or hardware validation. Consult the package README and artifact metadata for exact contents and verification details. Files in this repository do not update automatically, and their presence does not imply remote publication or hardware validation.
 
 ## Updating the HTML site
 

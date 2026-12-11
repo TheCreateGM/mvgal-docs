@@ -1,15 +1,15 @@
 ---
 tags: [mvgal, hardware, compatibility, reference]
 aliases: [Hardware Compatibility, Hardware]
-mvgal_version: "0.7.52"
-mvgal_verified: 2026-12-06
+mvgal_version: "0.7.53"
+mvgal_verified: 2026-12-12
 mvgal_role: reference
 mvgal_order: 12
 ---
 
 # MVGAL Hardware Compatibility
 
-> Source metadata is **0.7.52**; the source changelog documents releases through **0.7.52**. This page describes discovery and probed interfaces, not certification of GPU workload execution.
+> Source metadata is **0.7.53**; the source changelog documents releases through **0.7.53**. This page describes discovery and probed interfaces, not certification of GPU workload execution.
 
 ## GPU discovery
 
@@ -94,3 +94,5 @@ The source tree's `docs/TESTING.md` and `docs/hardware_logs/2026-12-05/` record 
 - **Cross-vendor timeline semaphores are not portable** (`test_dmabuf_timeline`): AMD→Intel completes 8/8 timeline-ordered rounds with no queue-idle and no host fence wait; every NVIDIA-involving pair fails at semaphore-fd import (`VK_ERROR_INITIALIZATION_FAILED`/`VK_ERROR_UNKNOWN`), and Intel-export dma-buf import fails as the earlier pair matrix recorded. Treat timeline-fd cross-vendor sync as AMD→Intel-only on this bench.
 
 The same pass re-measured stencil projection (`benchmarks/results/2026-12-05-stencil-projection.txt`): projected split 322–325 ms vs 403 ms measured and projected single 234–240 ms vs 296 ms measured at 33,554,432 elements/16 steps — the pool still lost to best-single on this benchmark, and the earlier `bench_stencil.sh` 1.25–1.80x slower split result stands as the honest multi-GPU stencil number.
+
+The source tree's `docs/TESTING.md` records the 0.7.53 pass on the same three-vendor host (2026-12-11/12, `build_agent` Release+LTO): CTest **81 tests: 80 passed, 1 skipped (`hotplug_real`), 0 failed**, with the new `media_plan_ipc` test at **19 pass / 0 fail** — it pins the daemon→`mvgal-media` helper argv mapping on both protocols, relay fidelity, impossible-plan semantics (helper exit 1 = valid answer), missing-helper NOT_FOUND, malformed-output hard error, closed-set validation before any exec, and agreement between the daemon-relayed plan and a direct `mvgal-media plan --json` on the real hardware. The SBOM check confirms the licence boundary held: aggregate `(MIT OR Apache-2.0) AND GPL-2.0-only AND GPL-3.0-only AND MIT`, with the new daemon files MIT and the planner still a separate GPL process.

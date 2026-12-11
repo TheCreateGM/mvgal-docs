@@ -1,15 +1,15 @@
 ---
 tags: [mvgal, troubleshooting, guide]
 aliases: [Troubleshooting, FAQ]
-mvgal_version: "0.7.52"
-mvgal_verified: 2026-12-06
+mvgal_version: "0.7.53"
+mvgal_verified: 2026-12-12
 mvgal_role: guide
 mvgal_order: 4
 ---
 
 # MVGAL Troubleshooting Guide
 
-> Source metadata is **0.7.52**; the source changelog documents releases through **0.7.52**. Unsupported kernel submission and VRAM allocation paths return `-EOPNOTSUPP`. Diagnose the installed build and the specific capability in question.
+> Source metadata is **0.7.53**; the source changelog documents releases through **0.7.53**. Unsupported kernel submission and VRAM allocation paths return `-EOPNOTSUPP`. Diagnose the installed build and the specific capability in question.
 
 ## Start with supported diagnostics
 
@@ -341,6 +341,10 @@ Fixed in v0.7.52: `check`/`ir`/`compile`/`build` now merge `struct` and global d
 ## `mvgal-media` finds no capable GPU or VA-API routing does nothing
 
 `mvgal-media` exits 1 when no probed GPU reports the requested codec/direction; check `mvgal-media list --json` for per-render-node VA-API profiles/entrypoints and `source=operator` rows from `MVGAL_MEDIA_OPERATOR_CAPS`. Routing only applies to apps using `libmvgal_vaapi.so` (`MVGAL_VAAPI_TARGET`, `MVGAL_VAAPI_ROUTE=0` opts out); it does not create a unified VA-API device, route NVENC, or move VA surfaces between vendors. On GStreamer, v0.7.52 fixed `dlsym(RTLD_NEXT)` failing under `RTLD_LOCAL` plugin loading by dlopening `libva.so.2`/`libva-drm.so.2`; if `vaInitialize` still fails under gst, verify the wrapper is preloaded and the selected node actually exposes the codec (`test_gst_vaapi_route.sh` is the reference check).
+
+## `mvgal media-plan` / `plan_media` fails or returns no plan
+
+Since v0.7.53 the daemon answers media planning by executing the `mvgal-media` helper as a subprocess (`runtime/daemon/media_plan.{hpp,cpp}`). The helper is located via `MVGAL_MEDIA_HELPER`, then beside the daemon binary, dev-build siblings, then `$PATH`; a missing helper is a NOT_FOUND error, not an empty plan. A helper "no capable GPU" answer is a valid `possible=false` result — check `mvgal-media list --json` (or `mvgal media-plan ... --json`) for what was probed. A plan request that exceeds the helper's 10 s budget reports TIMEOUT, and malformed helper output is a hard error rather than a fabricated placement. `--weights`/`weights` use the `gpu<index>=<weight>` or `*=<weight>` grammar (weights 1..1000); invalid grammar is rejected before the helper runs.
 
 ## Operation reports unsupported
 

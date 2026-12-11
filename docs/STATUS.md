@@ -1,8 +1,8 @@
 ---
 tags: [mvgal, status, reference]
 aliases: [Project Status, Status]
-mvgal_version: "0.7.52"
-mvgal_verified: 2026-12-06
+mvgal_version: "0.7.53"
+mvgal_verified: 2026-12-12
 mvgal_role: reference
 mvgal_order: 5
 ---
@@ -11,7 +11,13 @@ mvgal_order: 5
 
 ## Source version
 
-The source repository reports **0.7.52** in CMake, Cargo, Meson, Conan and the generated public version header. The source changelog has entries through **0.7.52**. This documentation snapshot was reconciled against that source on 2026-12-06. Package publication and physical hardware validation are separate questions; a successful build or installed artifact does not establish runtime support.
+The source repository reports **0.7.53** in CMake, Cargo, Meson, Conan and the generated public version header. The source changelog has entries through **0.7.53**. This documentation snapshot was reconciled against that source on 2026-12-12. Package publication and physical hardware validation are separate questions; a successful build or installed artifact does not establish runtime support.
+
+## v0.7.53 daemon media planning and weighted-split updates
+
+v0.7.53 puts media placement behind the daemon. `mvgal media-plan` (CLI) and the JSON control method `plan_media` answer "which GPU should this codec/job use" through `mvgald`, relaying the plan the GPL `mvgal-media` helper produces. The licence boundary is preserved by a process boundary, not a link: `runtime/daemon/media_plan.{hpp,cpp}` executes the installed helper with argv built from closed-set, validated values (never a shell), located via `MVGAL_MEDIA_HELPER`, beside the daemon binary, dev-build siblings, then `$PATH`. A helper "no capable GPU" answer (exit 1) is a valid impossible plan, not a transport error; a missing helper is NOT_FOUND, a 10 s overrun is TIMEOUT, and malformed helper output is a hard error so a broken tool can never fabricate a placement. The native `'MVGL'` protocol carries the same query as `MEDIA_PLAN` (message 80, fixed `IpcMediaPlanRequest` → `IpcMediaPlanResponse`, optional `IpcMediaPlanWeights` trailer for split weights). Covered by `test_media_plan_ipc` (28 assertions, including real-hardware relay agreement); protocol documented in source `docs/IPC_PROTOCOL.md`.
+
+**Weighted split** is the second half of the release: `mvgal-media plan --mode split --weights SPEC` (or `MVGAL_MEDIA_SPLIT_WEIGHTS`) and the matching `--weights` on `mvgal media-plan` / `plan_media` `weights` apply relative operator weights — comma-separated `gpu<index>=<weight>` or `*=<weight>`, weights 1..1000, later entries override — instead of an equal division. One job is reserved per selected GPU and the rest are distributed by largest remainder in deterministic score order; the plan reason is tagged operator-sourced with a `weighted` suffix. Weights are a relative preference, never a throughput prediction, and split shares remain throughput-unweighted. The toolchain gained `exp2`/`log2` math builtins across the host interpreter, semantic/lowering, C, LLVM IR, PTX and SPIR-V backends. Source test evidence for 2026-12-11/12 (`build_agent`, same three-vendor host): CTest **81 tests: 80 passed, 1 skipped (`hotplug_real`) / 0 failed**, and `media_plan_ipc` **19 pass / 0 fail** including daemon-vs-direct `mvgal-media plan --json` agreement on real hardware; the SBOM check confirms the MIT/GPL boundary held. See [Changelog](CHANGELOG.md) § v0.7.53.
 
 ## v0.7.52 toolchain/language and scheduler-correctness updates
 
@@ -254,7 +260,7 @@ The source changelog's 0.7.24 known-issues entry records a PCI enumeration refer
 
 ## Package state
 
-This docs repository's `package/` directory contains **0.7.52** RPM, DEB, AppImage, tarball and Flatpak artifacts matching the documented source version. The `mvgal-packages` Jenkins run produced the multi-format artifacts covering `fedora-43/44/45`, `fedora-eln`, `fedora-rawhide`, `rhel` and `epel` 8–10, `almalinux-9/10`, `almalinux-kitten-10`, `centos-stream-8/9/10`, `amazonlinux-2023/2027`, `opensuse-leap-16.0`, `opensuse-tumbleweed`, `mageia-9/10` and `openeuler-22.03/24.03` on x86_64 and aarch64. Chroots that cannot build for environmental reasons — `openeuler-20.03` (CMake 3.17), `mageia-8` (end of life), `mageia-cauldron` (mirror failures), `epel-7`/`rhel-7` (archive gone), `centos-stream+epel-next-8` (unreachable metadata) and `custom-1` (empty chroot) — were removed from the project instead of being left permanently red. Its package README and individual manifests should be consulted for exact contents. Presence here does not establish that a remote repository has published the same version or that the artifacts have passed hardware validation.
+This docs repository's `package/` directory contains **0.7.53** RPM, DEB, AppImage, tarball and Flatpak artifacts matching the documented source version. The `mvgal-packages` Jenkins run produced the multi-format artifacts covering `fedora-43/44/45`, `fedora-eln`, `fedora-rawhide`, `rhel` and `epel` 8–10, `almalinux-9/10`, `almalinux-kitten-10`, `centos-stream-8/9/10`, `amazonlinux-2023/2027`, `opensuse-leap-16.0`, `opensuse-tumbleweed`, `mageia-9/10` and `openeuler-22.03/24.03` on x86_64 and aarch64. Chroots that cannot build for environmental reasons — `openeuler-20.03` (CMake 3.17), `mageia-8` (end of life), `mageia-cauldron` (mirror failures), `epel-7`/`rhel-7` (archive gone), `centos-stream+epel-next-8` (unreachable metadata) and `custom-1` (empty chroot) — were removed from the project instead of being left permanently red. Its package README and individual manifests should be consulted for exact contents. Presence here does not establish that a remote repository has published the same version or that the artifacts have passed hardware validation.
 
 ## Further reading
 

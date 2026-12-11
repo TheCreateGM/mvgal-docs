@@ -1,8 +1,8 @@
 ---
 tags: [mvgal, steam, proton, guide]
 aliases: [Steam Integration, Steam, Proton]
-mvgal_version: "0.7.52"
-mvgal_verified: 2026-12-06
+mvgal_version: "0.7.53"
+mvgal_verified: 2026-12-12
 mvgal_role: guide
 mvgal_order: 15
 ---
@@ -15,7 +15,7 @@ mvgal_order: 15
 > 1. **The Vulkan interception layer is real and installed, and since v0.7.50 the frame pacer is on the presentation path.** The layer intercepts `vkQueuePresentKHR` and, with `MVGAL_FRAME_PACING=1`, holds each present on a refresh-aligned slot before forwarding it to the driver (`mvgal_fp_acquire_slot()`; refresh from `MVGAL_REFRESH_HZ`, else the connected DRM output's mode via libdrm, else 60 Hz). This is still a software interval wait, not a hardware vblank — see [§4](#4-frame-pacer). The daemon's own pacer instance is created at startup but its asynchronous `mvgal_fp_submit_frame()` queue path still has no production caller.
 > 2. **`compat/steam/` is not built; `compat/wow64/` and `compat/windows/` are (under `MVGAL_ENABLE_FULL_STACK`).** Since v0.7.49 `compat/CMakeLists.txt` exists but adds only the `wow64` and `windows` subdirectories — `compat/steam/`, `compat/ntsync/`, `compat/ldpreload/`, `compat/vulkan_layer/`, `compat/dxvk_bridge/` and `compat/vkd3d_bridge/` remain unbuilt source. The v0.7.48 wow64/windows builds are unchanged: `libmvgal_wow64_fs_redir.so` (a WoW64 filesystem-redirection path-mapping service with the `mvgal-wow64-redir` tool — explicitly **not** connected to Wine/Proton) and `libmvgal_dll_shim.so` (a DLL hotfix name→handler registry — plumbing only, no export set or Wine loader integration). The Proton plugin and the WoW64 thunk layer remain dormant source. Separately, the v0.7.49 ctest `proton_smoke` builds a Win32 Vulkan compute app (MinGW, 64- and 32-bit) and runs it under Proton Experimental — layer interception, CPU-verified dispatch, NTSYNC coexistence and the WoW64 path all pass on the three-vendor bench.
 
-**Source version:** 0.7.52
+**Source version:** 0.7.53
 **Date:** November 2026
 
 ---
@@ -115,7 +115,7 @@ The tool manifest is KeyValues, not JSON:
 ```
 
 > [!warning] Two problems with the shipped VDFs
-> - The tool ID and display name still say **0.2.2**, and the source release is 0.7.52.
+> - The tool ID and display name still say **0.2.2**, and the source release is 0.7.53.
 > - `MVGAL_NTSYNC_ENABLE` is set here but **no code reads it**. The NTSYNC userspace library in `compat/ntsync/ntsync.c` does not consult any environment variable; it opens `/dev/mvgal_ntsync` directly.
 
 ### 2.3 Environment Variables

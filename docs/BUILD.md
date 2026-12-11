@@ -1,15 +1,15 @@
 ---
 tags: [mvgal, build, guide]
 aliases: [Build Guide, Building, Compile]
-mvgal_version: "0.7.52"
-mvgal_verified: 2026-12-06
+mvgal_version: "0.7.53"
+mvgal_verified: 2026-12-12
 mvgal_role: guide
 mvgal_order: 14
 ---
 
 # MVGAL Build Guide
 
-> Source metadata is **0.7.52**; the source changelog documents releases through **0.7.52**. This guide reflects the checked-in CMake, Meson, Bazel, Conan, and Cargo manifests. A successful build does not mean all hardware operations are supported.
+> Source metadata is **0.7.53**; the source changelog documents releases through **0.7.53**. This guide reflects the checked-in CMake, Meson, Bazel, Conan, and Cargo manifests. A successful build does not mean all hardware operations are supported.
 
 ## Requirements
 
@@ -74,7 +74,7 @@ The workspace includes `safe/fence_manager`, `safe/memory_safety`, `safe/capabil
 
 `mvgalc` is the custom `.mvg*` compiler in `src/toolchain/`. The root CMake build adds it when `MVGAL_BUILD_TOOLS=ON` and `std::filesystem` is usable; it produces the `mvgalc` executable, the `mvgal_toolchain` static library and the installed `mvgal/toolchain.hpp` header. It has no runtime-daemon dependency, so it also builds in minimal tool configurations. The toolchain test entry is `toolchain` (`src/tests/tests/test_toolchain.sh`), which drives parser/sema/IR/VISA/backend checks plus the checked-in `.mvgt` project.
 
-The media placement stack is `src/userspace/media/` (`mvgal_media`, `libmvgal_media`) plus the `mvgal-media` CLI in `tools/`. It is added before its consumers whenever API, runtime or tools are enabled, so tools-only configurations no longer try to link a missing in-tree target. Meson parity covers `libmvgal_media`, `mvgal-media` and `test_media_plan`. See the source `docs/MVGALC.md`, `MVGAL_LANGUAGE.md`, `MVGAL_CONFIG.md`, `MVGAL_PIPELINE.md`, `MVGAL_BACKENDS.md` and `MVGAL_EXTENDING.md` for the toolchain contract.
+The media placement stack is `src/userspace/media/` (`mvgal_media`, `libmvgal_media`) plus the `mvgal-media` CLI in `tools/`. It is added before its consumers whenever API, runtime or tools are enabled, so tools-only configurations no longer try to link a missing in-tree target. Meson parity covers `libmvgal_media`, `mvgal-media` and `test_media_plan`. Since v0.7.53 the daemon reaches the same planner through `runtime/daemon/media_plan.{hpp,cpp}`, which execs the installed `mvgal-media` helper as a subprocess (the MIT daemon does not link the GPL planner); `mvgal media-plan` and the JSON `plan_media` method are the clients, covered by `test_media_plan_ipc`. See the source `docs/MVGALC.md`, `MVGAL_LANGUAGE.md`, `MVGAL_CONFIG.md`, `MVGAL_PIPELINE.md`, `MVGAL_BACKENDS.md` and `MVGAL_EXTENDING.md` for the toolchain contract.
 
 ## Kernel module
 
@@ -135,7 +135,7 @@ project. Release **0.7.47** was built the same way
 `mvgal-0.7.47-1.fc45.src.rpm` built clean) and COPR build **11371436**
 succeeded (the 0.7.46 SRPM built cleanly as well, with COPR build
 **11324792** green on all 60 enabled chroots). A later `mvgal-packages`
-Jenkins run produced the multi-format artifacts for **0.7.52**, and the
+Jenkins run produced the multi-format artifacts for **0.7.53**, and the
 `package/` directory in this checkout now holds that artifact set (RPM,
 DEB, AppImage, tar.zst, Flatpak — see
 [`package/README.md`](../package/README.md)). The chroot list
@@ -263,4 +263,4 @@ The `mvgal-packages` job builds every distributable format — deb, rpm, tar.zst
 - SRPM recipe and its version/dirty-tree guards: source `scripts/mksrpm.sh`
 - Multi-format packaging used by CI: source `packaging/jenkins/`
 - Custom toolchain: source `src/toolchain/CMakeLists.txt`, `docs/MVGALC.md`
-- Media placement: source `src/userspace/media/CMakeLists.txt`, `tools/CMakeLists.txt`, `tools/mvgal-media.c`, `docs/TESTING.md`
+- Media placement: source `src/userspace/media/CMakeLists.txt`, `tools/CMakeLists.txt`, `tools/mvgal-media.c`, `runtime/daemon/media_plan.cpp`, `docs/TESTING.md`

@@ -1,8 +1,8 @@
 ---
 tags: [mvgal, changelog, reference]
 aliases: [Changelog, Release Notes]
-mvgal_version: "0.7.52"
-mvgal_verified: 2026-12-06
+mvgal_version: "0.7.53"
+mvgal_verified: 2026-12-12
 mvgal_role: reference
 mvgal_order: 13
 ---
@@ -15,6 +15,50 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [0.7.53] - 2026-12-12
+
+Media-placement release. The daemon now answers media planning itself —
+`mvgal media-plan` on the CLI and the `plan_media` JSON method — by running
+the GPL `mvgal-media` helper across a process boundary rather than linking
+it, and split plans accept operator-supplied weights. The toolchain gained
+`exp2`/`log2` math builtins across every backend.
+
+### Added
+
+- **Daemon media-placement IPC.** `mvgal media-plan --codec C --job
+  dec|enc [--mode best|lowest-power|split] [--jobs N] [--exclude LIST]
+  [--max-score S] [--width W --height H] [--json]` and the JSON control
+  method `plan_media` answer media placement through `mvgald`. The planner
+  is GPL-3.0-only and the daemon is MIT, so the daemon does not link it:
+  `runtime/daemon/media_plan.{hpp,cpp}` executes the installed `mvgal-media`
+  helper across a process boundary (argv built from closed-set, validated
+  values; never a shell) and relays its plan on both protocols with identical
+  results. A helper "no capable GPU" answer (exit 1) is a valid impossible
+  plan, not a transport error; a missing helper is NOT_FOUND, a 10 s overrun
+  is TIMEOUT, and malformed helper output is a hard error so a broken tool
+  can never produce a fabricated placement. Covered by
+  `test_media_plan_ipc` (28 assertions, real-hardware relay agreement
+  included); protocol documented in source `docs/IPC_PROTOCOL.md`.
+- **Native `MEDIA_PLAN` message (80).** The binary `'MVGL'` protocol carries
+  the same query as fixed `IpcMediaPlanRequest` → `IpcMediaPlanResponse`
+  structs (`runtime/daemon/ipc_server.hpp`); an optional
+  `IpcMediaPlanWeights` trailer (`char spec[256]`) carries split weights and
+  old peers that send only the request are read as "no weights".
+- **Weighted media job split.** `mvgal-media plan --mode split --weights
+  SPEC` (or `MVGAL_MEDIA_SPLIT_WEIGHTS`) applies relative operator weights
+  to the split shares instead of an equal division: comma-separated
+  `gpu<index>=<weight>` or `*=<weight>` entries, weights 1..1000, later
+  entries override earlier. Allocation reserves one job per selected GPU and
+  distributes the rest by largest remainder in deterministic score order;
+  the reason is tagged as operator-sourced with a `weighted` suffix. The
+  daemon accepts the same `--weights` on `mvgal media-plan`, validates the
+  grammar before executing the helper, and carries it as an optional
+  `IpcMediaPlanWeights` trailer; `plan_media` takes it as a `weights`
+  string. Weights are a relative preference, never a throughput prediction.
+- **Toolchain math builtins `exp2` and `log2`** across the host interpreter,
+  semantic/lowering paths, C backend, LLVM IR backend, PTX backend and
+  SPIR-V backend, with toolchain coverage exercising both functions.
 
 ## [0.7.52] - 2026-12-05
 

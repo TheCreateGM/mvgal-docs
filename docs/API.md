@@ -1,17 +1,17 @@
 ---
 tags: [mvgal, api, reference]
 aliases: [API Reference, API]
-mvgal_version: "0.7.52"
-mvgal_verified: 2026-12-06
+mvgal_version: "0.7.53"
+mvgal_verified: 2026-12-12
 mvgal_role: reference
 mvgal_order: 8
 ---
 
 # MVGAL Public API Reference
 
-> **Implementation status:** Source metadata is 0.7.52. The source changelog documents through 0.7.52. Treat design/API descriptions as available only where the relevant code path and runtime capability are verified; unsupported kernel submission and VRAM allocation return `-EOPNOTSUPP`.
+> **Implementation status:** Source metadata is 0.7.53. The source changelog documents through 0.7.53. Treat design/API descriptions as available only where the relevant code path and runtime capability are verified; unsupported kernel submission and VRAM allocation return `-EOPNOTSUPP`.
 
-**Source version:** 0.7.52 | **Header:** `#include <mvgal/mvgal.h>`
+**Source version:** 0.7.53 | **Header:** `#include <mvgal/mvgal.h>`
 
 ---
 
@@ -378,6 +378,8 @@ bool mvgal_media_plan_split(const mvgal_media_inventory_t *inv,
 
 int  mvgal_media_apply_operator_caps(mvgal_media_inventory_t *inv, const char *spec);
 int  mvgal_media_load_operator_caps(mvgal_media_inventory_t *inv);
+int  mvgal_media_apply_split_weights(mvgal_media_inventory_t *inv, const char *spec);
+int  mvgal_media_load_split_weights(mvgal_media_inventory_t *inv);
 bool mvgal_media_probe_inventory(mvgal_media_inventory_t *inv);
 bool mvgal_media_parse_cap_string(const char *s, mvgal_media_codec_t *codec,
                                   mvgal_media_job_t *kind,
@@ -387,8 +389,13 @@ bool mvgal_media_parse_cap_string(const char *s, mvgal_media_codec_t *codec,
 `mvgal_media_plan()` selects by capability first, then applies the caller's
 `exclude_mask`, `max_score` ceiling and deterministic lowest-score/index tie
 break. `mvgal_media_plan_split()` is only for independent jobs with no
-cross-job dependency; `plan->share[]` gives the round-robin job counts and is
-not a throughput-weighted partition. `plan->requires_relaunch` tells the
+cross-job dependency; `plan->share[]` gives the job counts per selected GPU.
+Since v0.7.53 the split honours operator weights (`mvgal_media_gpu_t.split_weight`,
+applied by `mvgal_media_apply_split_weights()`/`mvgal_media_load_split_weights()`
+from `MVGAL_MEDIA_SPLIT_WEIGHTS`): one job is reserved per selected GPU and the
+rest are divided by largest remainder in deterministic score order. Weights are
+a relative preference the operator configured, never a throughput prediction —
+the split is still not throughput-weighted. `plan->requires_relaunch` tells the
 caller that changing GPU needs a new VA-API display. Operator overrides are
 grant-only (`gpu<index>=codec:dec|enc[:WxH]` or `*=...`), flip provenance to
 `MVGAL_MEDIA_SRC_OPERATOR`, and return `-1` on syntax errors or unknown
@@ -396,6 +403,21 @@ selectors. `MVGAL_MEDIA_OPERATOR_CAPS` is the environment loader for the same
 spec. `mvgal_media_probe_inventory()` returns false only when the inventory
 itself cannot be read; absent VA-API leaves devices without codec capability
 and the planner refuses placement.
+
+Since v0.7.53 the same planner is reachable through the daemon without
+linking the GPL planner into the MIT daemon: `mvgal media-plan --codec C
+--job dec|enc [--mode best|lowest-power|split] [--jobs N] [--exclude LIST]
+[--max-score S] [--width W --height H] [--weights SPEC] [--json]` and the
+JSON control method `plan_media` (with a `weights` string param) ask
+`mvgald`, which executes the installed `mvgal-media` helper as a subprocess
+(`runtime/daemon/media_plan.{hpp,cpp}`; helper found via
+`MVGAL_MEDIA_HELPER`, beside the daemon binary, dev-build siblings, then
+`$PATH`). The native `'MVGL'` protocol carries the query as `MEDIA_PLAN`
+(message 80, fixed `IpcMediaPlanRequest` → `IpcMediaPlanResponse`, optional
+`IpcMediaPlanWeights` trailer). A helper "no capable GPU" answer is a valid
+impossible plan, not a transport error; missing helper is NOT_FOUND, a 10 s
+overrun TIMEOUT, malformed output a hard error. See `docs/IPC_PROTOCOL.md`
+in the source tree.
 
 ---
 
@@ -739,7 +761,7 @@ Every client call takes the connected file descriptor as its first argument, and
 **Wire protocols (v0.7.48).** The runtime daemon (`runtime/daemon/ipc_server.hpp`) accepts two protocols on the same Unix socket; the client picks one with the magic in its first frame and the choice is fixed for the connection:
 
 - **Native binary (`'MVGL'` = `0x4D56474C`)**: a 28-byte header of seven `uint32` fields in network byte order — magic, version, message_type, request_id, payload_size, flags, reserved — followed by a packed C-struct payload. `IPC_VERSION` is **2** (the per-GPU fan-status record grew a field in 0.7.48); an unknown version is refused. Native payloads are byte-exact structs, so clients must match the layout.
-- **JSON (`'MVGJ'` = `0x4D56474A`)**: the same frame header with a UTF-8 JSON document as the payload — the supported path for language bindings, with 17 methods (`ping`, `query_devices`, `query_capabilities`, `get_statistics`, `get_power_status`, `get_fan_status`, `get_voltage_offset_status`, `get_parking_status`, `get_scheduling_mode`, `set_scheduling_mode`, `set_gpu_enabled`, `set_gpu_priority`, `submit_workload`, `wait_workload`, `workload_report`, `alloc_memory`, `free_memory`). Implementation: `runtime/daemon/json_api.cpp` over the same daemon objects as the native handlers, plus `json_lite.cpp`, a strict RFC 8259 subset parser written in-tree. Specification: `docs/IPC_PROTOCOL.md` in the source tree.
+- **JSON (`'MVGJ'` = `0x4D56474A`)**: the same frame header with a UTF-8 JSON document as the payload — the supported path for language bindings, with 18 methods (`ping`, `query_devices`, `query_capabilities`, `get_statistics`, `get_power_status`, `get_fan_status`, `get_voltage_offset_status`, `get_parking_status`, `get_scheduling_mode`, `set_scheduling_mode`, `set_gpu_enabled`, `set_gpu_priority`, `submit_workload`, `wait_workload`, `workload_report`, `alloc_memory`, `free_memory`, `plan_media` — added in v0.7.53 for daemon media placement). Implementation: `runtime/daemon/json_api.cpp` over the same daemon objects as the native handlers, plus `json_lite.cpp`, a strict RFC 8259 subset parser written in-tree. Specification: `docs/IPC_PROTOCOL.md` in the source tree.
 
 The `mvgal_ipc.h` client functions in `src/userspace/daemon/ipc.c` speak the native `MVGL` wire protocol so they interoperate with the shipped daemon (an earlier revision spoke a third, unimplemented format — "daemon accepts but never responds"). A legacy `MVGA` (`0x4D564741`) header exists in the same file for the userspace daemon's own server loop, now at version 2.
 
@@ -759,7 +781,7 @@ The `mvgal_ipc.h` client functions in `src/userspace/daemon/ipc.c` speak the nat
 | `MVGAL_IPC_MSG_CONFIG_SET` | 9 | Set configuration |
 | `MVGAL_IPC_MSG_ERROR` | 10 | Error response |
 
-**Daemon wire message types** (`IpcMessageType` in `ipc_server.hpp`, native protocol) include `HELLO` = 0, `SUBMIT_KERNEL` = 32, `WORKLOAD_REPORT` = 33, `GET_POWER_STATUS` = 53, `GET_FAN_STATUS` = 54, `SET_FAN_CONTROL` = 55, `SET_FAN_SPEED` = 56, `SET_FAN_CURVE` = 57, `GET_VOLTAGE_OFFSET_STATUS` = 58, `SET_VOLTAGE_OFFSET` = 59, `GET_PARKING_STATUS` = 64, `SET_PCI_RUNTIME_PM` = 65, `RESTORE_POWER_LIMITS` = 66 (v0.7.50); see `docs/IPC_PROTOCOL.md` in the source tree for the complete table.
+**Daemon wire message types** (`IpcMessageType` in `ipc_server.hpp`, native protocol) include `HELLO` = 0, `SUBMIT_KERNEL` = 32, `WORKLOAD_REPORT` = 33, `GET_POWER_STATUS` = 53, `GET_FAN_STATUS` = 54, `SET_FAN_CONTROL` = 55, `SET_FAN_SPEED` = 56, `SET_FAN_CURVE` = 57, `GET_VOLTAGE_OFFSET_STATUS` = 58, `SET_VOLTAGE_OFFSET` = 59, `GET_PARKING_STATUS` = 64, `SET_PCI_RUNTIME_PM` = 65, `RESTORE_POWER_LIMITS` = 66 (v0.7.50), `MEDIA_PLAN` = 80 (v0.7.53); see `docs/IPC_PROTOCOL.md` in the source tree for the complete table.
 
 ## Collective Communication API (`mvgal_ccl.h`)
 

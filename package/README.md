@@ -1,30 +1,30 @@
 # MVGAL Package Artifacts
 
-This directory contains package files named for MVGAL **0.7.52**, produced by the `mvgal-packages` Jenkins job. The documented source version is **0.7.52**, so these artifacts match the current source tree covered by this vault. Package file presence does not establish remote publication or hardware validation. No `SHA256SUMS` or `BUILD-INFO.txt` manifest is present in this checkout — verify package metadata and signatures before installing.
+This directory contains package files named for MVGAL **0.7.53**, produced by the `mvgal-packages` Jenkins job. The documented source version is **0.7.53**, so these artifacts match the current source tree covered by this vault. Package file presence does not establish remote publication or hardware validation. No `SHA256SUMS` or `BUILD-INFO.txt` manifest is present in this checkout — verify package metadata and signatures before installing.
 
 ## Files present
 
 | File | Format |
 |---|---|
-| `mvgal-0.7.52-1.fc45.src.rpm` | Fedora source RPM |
-| `mvgal-0.7.52-1.fc45.x86_64.rpm` | Fedora binary RPM |
-| `mvgal-dkms-0.7.52-1.fc45.x86_64.rpm` | Fedora DKMS RPM |
-| `mvgal-user-space-0.7.52-1.fc45.x86_64.rpm` | Fedora userspace metapackage |
-| `mvgal_0.7.52_amd64.deb` | Debian-family main package |
-| `mvgal-daemon_0.7.52_amd64.deb` | Debian-family daemon package |
-| `mvgal-dev_0.7.52_amd64.deb` | Debian-family development package |
-| `mvgal-dkms_0.7.52_amd64.deb` | Debian-family DKMS package |
-| `mvgal-vulkan_0.7.52_amd64.deb` | Debian-family Vulkan package |
-| `mvgal-0.7.52-x86_64.AppImage` | AppImage |
-| `mvgal-0.7.52-x86_64.tar.zst` | Compressed tar archive |
-| `org.axogm.MVGAL-0.7.52-x86_64.flatpak` | Flatpak bundle |
+| `mvgal-0.7.53-1.fc45.src.rpm` | Fedora source RPM |
+| `mvgal-0.7.53-1.fc45.x86_64.rpm` | Fedora binary RPM |
+| `mvgal-dkms-0.7.53-1.fc45.x86_64.rpm` | Fedora DKMS RPM |
+| `mvgal-user-space-0.7.53-1.fc45.x86_64.rpm` | Fedora userspace metapackage |
+| `mvgal_0.7.53_amd64.deb` | Debian-family main package |
+| `mvgal-daemon_0.7.53_amd64.deb` | Debian-family daemon package |
+| `mvgal-dev_0.7.53_amd64.deb` | Debian-family development package |
+| `mvgal-dkms_0.7.53_amd64.deb` | Debian-family DKMS package |
+| `mvgal-vulkan_0.7.53_amd64.deb` | Debian-family Vulkan package |
+| `mvgal-0.7.53-x86_64.AppImage` | AppImage |
+| `mvgal-0.7.53-x86_64.tar.zst` | Compressed tar archive |
+| `org.axogm.MVGAL-0.7.53-x86_64.flatpak` | Flatpak bundle |
 
 ## Inspect before installing
 
 ```sh
 rpm -qp --queryformat '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}\n' ./*.rpm
 rpm -K ./*.rpm
-dpkg-deb -f ./mvgal_0.7.52_amd64.deb Package Version Architecture
+dpkg-deb -f ./mvgal_0.7.53_amd64.deb Package Version Architecture
 ```
 
 `rpm -K` may report `NOKEY` when the signing key is not imported locally. Confirm the key and source of each package through the channel that supplied it. The Fedora RPMs are also built on COPR (`axogm/mvgal`); installation through that repository is described in the [Install guide](../docs/INSTALL.md). A package file's presence here does not mean it is current in a remote repository or tested on your GPU/kernel combination.

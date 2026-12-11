@@ -2,8 +2,8 @@
 tags: [mvgal, moc, index]
 aliases: [MOC, Documentation Index, Home]
 cssclasses: [moc]
-mvgal_version: "0.7.52"
-mvgal_verified: 2026-12-06
+mvgal_version: "0.7.53"
+mvgal_verified: 2026-12-12
 mvgal_role: index
 ---
 
@@ -11,8 +11,8 @@ mvgal_role: index
 
 > [!info] Source version
 > **MVGAL** — Multi-Vendor GPU Aggregation Layer for Linux.
-> Source version **0.7.52**; the source changelog documents releases through **0.7.52**.
-> Core architecture and status pages were reconciled against the source tree on **2026-12-06**.
+> Source version **0.7.53**; the source changelog documents releases through **0.7.53**.
+> Core architecture and status pages were reconciled against the source tree on **2026-12-12**.
 
 Cross-vendor GPU discovery and integration components for Linux; operational support is capability-dependent.
 
@@ -23,7 +23,7 @@ Cross-vendor GPU discovery and integration components for Linux; operational sup
 | [[docs/QUICKSTART\|Quick Start]] | Get MVGAL running in 5 minutes |
 | [[docs/INSTALL\|Installation]] | Full installation guide (COPR, Secure Boot, config) |
 | [[docs/SECURE_BOOT\|Secure Boot & MOK]] | MOK enrollment for Secure Boot systems |
-| [[docs/CHANGELOG\|Changelog]] | Release history through v0.7.52 |
+| [[docs/CHANGELOG\|Changelog]] | Release history through v0.7.53 |
 | [[docs/STATUS\|Project Status]] | What is verified, and what is not |
 
 ## 📖 Reference
@@ -41,6 +41,17 @@ Cross-vendor GPU discovery and integration components for Linux; operational sup
 | [[docs/BUILD\|Build Guide]] | Build from source (CMake, Meson, Cargo, DKMS) |
 | [[docs/TROUBLESHOOTING\|Troubleshooting]] | Common issues and fixes |
 | [[docs/STEAM_INTEGRATION\|Steam/Proton]] | Steam integration, and what is dormant |
+
+## 🔍 What's New in 0.7.53
+
+> [!tip]
+> The summary below follows the source changelog. For full details see [[docs/CHANGELOG|Changelog]].
+
+**v0.7.53 is a media-placement release: the daemon answers media planning itself.** `mvgal media-plan` (CLI) and the `plan_media` JSON control method return codec/job GPU placement through `mvgald`. Because the planner (`src/userspace/media/`) is GPL-3.0-only and the daemon is MIT, the daemon never links it: `runtime/daemon/media_plan.{hpp,cpp}` executes the installed `mvgal-media` helper as a subprocess — argv built from closed-set, validated values, never a shell — and relays its plan on both protocols with identical results. A helper "no capable GPU" answer is a valid impossible plan, not a transport error; a missing helper is NOT_FOUND, a 10 s overrun TIMEOUT, and malformed helper output is a hard error. The native `'MVGL'` protocol carries the same query as `MEDIA_PLAN` (message 80, fixed `IpcMediaPlanRequest` → `IpcMediaPlanResponse`); weights ride an optional `IpcMediaPlanWeights` trailer so old peers keep working. Covered by `test_media_plan_ipc` (28 assertions including real-hardware relay agreement).
+
+**Weighted split.** `mvgal-media plan --mode split --weights SPEC` (or `MVGAL_MEDIA_SPLIT_WEIGHTS`) applies relative operator weights — comma-separated `gpu<index>=<weight>` or `*=<weight>`, weights 1..1000, later entries override — instead of an equal division: one job is reserved per selected GPU and the rest are distributed by largest remainder in deterministic score order. `mvgal media-plan`/`plan_media` accept the same weights (grammar validated before the helper runs). Weights are a relative preference, never a throughput prediction; split shares are still not throughput-weighted.
+
+**Toolchain builtins.** `exp2` and `log2` math builtins now work across the host interpreter, semantic/lowering paths, C backend, LLVM IR backend, PTX backend and SPIR-V backend.
 
 ## 🔍 What's New in 0.7.52
 
@@ -324,8 +335,8 @@ boundaries.
 
 ## ⚠️ Read Before Relying on a Feature
 
-The following implementation limits were checked against the 0.7.52 source
-tree on **2026-12-06**. Build presence and API declarations do not prove device
+The following implementation limits were checked against the 0.7.53 source
+tree on **2026-12-12**. Build presence and API declarations do not prove device
 execution support.
 
 | Area | Current boundary | Page |

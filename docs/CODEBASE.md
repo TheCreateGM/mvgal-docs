@@ -1,15 +1,15 @@
 ---
 tags: [mvgal, codebase, reference]
 aliases: [Codebase Map, Source Map]
-mvgal_version: "0.7.52"
-mvgal_verified: 2026-12-06
+mvgal_version: "0.7.53"
+mvgal_verified: 2026-12-12
 mvgal_role: reference
 mvgal_order: 7
 ---
 
 # Codebase Map
 
-This guide maps the checked-in source tree at MVGAL 0.7.52. Generated build directories, package outputs, vendored dependencies and research/session notes are excluded from the map.
+This guide maps the checked-in source tree at MVGAL 0.7.53. Generated build directories, package outputs, vendored dependencies and research/session notes are excluded from the map.
 
 ## Repository root
 
@@ -52,6 +52,8 @@ v0.7.50 extends this surface once more. **Aggregation primitives:** `include/mvg
 v0.7.51 adds the `mvgalc` toolchain in `src/toolchain/` (parser, semantic analysis, IR, VISA, PTX/cubin/fatbin, LLVM IR/AMDGPU, SPIR-V/GEN, OpenCL C and MUSA backends) plus the media placement stack: `include/mvgal/mvgal_media.h`, `src/userspace/media/` and `tools/mvgal-media.c`. The probe reads VA-API profiles/entrypoints per DRM render node and sysfs display topology; the planner filters by codec/direction, honours exclusions and score ceilings, breaks ties deterministically and reports impossible requests with a reason. `libmvgal_vaapi.so` routes `vaGetDisplayDRM()` to the selected node (`MVGAL_VAAPI_TARGET`, `MVGAL_VAAPI_ROUTE=0` opts out). `benchmarks/bench_stencil.sh` measures the daemon's multi-step stencil path on real GPUs.
 
 v0.7.52 extends the `.mvg` language with immutable `let`, expression-bodied functions, `|>` pipelines, host `struct` records with UFCS methods, `select ... from gpus` queries and a `@host` interpreter (`mvgalc run`); `.mvgt` tests with `expect = run` execute assertions. It also makes daemon throughput projection size-aware (elapsed time vs element count per GPU/API, whole K-step stencil totals, one-power-of-two extrapolation guard), fixes toolchain module merging/config-key mapping, hardens VA-API routing under GStreamer's `RTLD_LOCAL` plugin loading, adds `test_gst_vaapi_route.sh` and `test_dmabuf_timeline`, and clamps CUDA/Vulkan launch geometry to the real driver limits.
+
+v0.7.53 adds daemon media planning and weighted splits. `runtime/daemon/media_plan.{hpp,cpp}` executes the GPL `mvgal-media` helper as a subprocess (the MIT daemon never links it) and relays its plan on both wire protocols: the JSON `plan_media` method (now 18 methods) and the native `MEDIA_PLAN` message (80, `IpcMediaPlanRequest`/`IpcMediaPlanResponse` plus an optional `IpcMediaPlanWeights` trailer). `tools/mvgal.c` gained the `media-plan` subcommand; `tools/mvgal-media.c` and `src/userspace/media/` gained `--weights`/`MVGAL_MEDIA_SPLIT_WEIGHTS` split weighting (`mvgal_media_apply_split_weights()`/`mvgal_media_load_split_weights()`, `split_weight` on `mvgal_media_gpu_t`). The toolchain gained `exp2`/`log2` builtins across all backends. Test: `test_media_plan_ipc` (28 assertions).
 
 ## Userspace core (`src/userspace/`)
 
